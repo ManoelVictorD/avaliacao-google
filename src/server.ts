@@ -72,6 +72,10 @@ export async function buildApp(db: DbClient): Promise<FastifyInstance> {
   // a API — os limites mais estritos por endpoint (login 5/15min, envio
   // público 5/hora) continuam valendo por cima. /health fica fora.
   app.addHook("onRequest", async (req, reply) => {
+    // Permissions-Policy (A7): o helmet 8 não tem mais o middleware de
+    // Permissions-Policy — o header é fixado manualmente em toda resposta
+    // (antes do early return, para cobrir também o /health).
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (!req.url.startsWith("/api/")) return;
     const ip = req.ip ?? "unknown";
     const limit = rateLimiter.check(
