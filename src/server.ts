@@ -98,7 +98,7 @@ export async function buildApp(db: DbClient): Promise<FastifyInstance> {
     await authRoutes(api, { db, rateLimiter });
   });
   await app.register(async (api) => {
-    await adminRoutes(api, { db });
+    await adminRoutes(api, { db, rateLimiter });
   });
 
   // Front-end (build do Vite) servido pelo próprio servidor em produção.
