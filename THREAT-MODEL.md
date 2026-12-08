@@ -1,0 +1,93 @@
+# Modelo de Ameaça — avaliacao-google (AvaliaBem)
+
+> Categoria do projeto (baseline v2.2): **back-end com dados de usuários** — seção 1 integral + seção 2 (B1–B10, B12). Sem pagamento (B13 N/A), sem upload de arquivo (B11 N/A).
+> Data: 2026-12-08. Autor: Manoel Victor Duarte.
+
+## 1. Ativos
+
+| Ativo | Onde vive | Impacto se comprometido |
+|---|---|---|
+| Conta do lojista (e-mail + senha + TOTP) | `business_users` (hash argon2, segredo TOTP) | Controle total do painel da empresa: ler/responder/excluir avaliações, trocar o link do Google |
+| Avaliações (nota, comentário, nome opcional) | `reviews` | Exposição de críticas privadas de clientes (o que o produto existe para evitar) |
+| Sessões | `sessions` (só hash do token) | Acesso ao painel sem senha, até expirar (1 h) |
+| `SERVER_SECRET` | Variável de ambiente | Forjar hash de IP e desafio anti-spam; não dá acesso ao painel (sessões usam token aleatório com hash SHA-256) |
+| `ADMIN_PASSWORD_HASH` | Variável de ambiente (`.env`, nunca no repo) | Senha do admin do seed |
+| Banco Postgres | Volume Docker `pgdata` | Todas as empresas, avaliações, sessões e auditoria |
+| Link de convite / QR | Painel (`/a/:slug`, público por desenho) | Qualquer pessoa com o link pode avaliar — é o ponto do produto; mitigado por rate limit + anti-spam |
+
+## 2. Atores de ameaça
+
+| Ator | Capacidade |
+|---|---|
+| Visitante anônimo (cliente do negócio) | Envia avaliações pela página pública; tenta spam/avaliação em massa |
+| Atacante remoto sem conta | Força bruta no login; enumeração de empresas por slug; tentativa de ler o painel sem sessão |
+| Lojista curioso/malicioso (empresa A) | Tenta ler, exportar ou apagar avaliação da empresa B via API direta |
+| Dependência comprometida | Supply chain — mitigado por lockfile, npm audit, Trivy, Actions por SHA |
+| Operador do host | Acesso ao `.env` e ao volume do banco — fora do modelo de ameaça da v1 (host confiável) |
+
+## 3. Ameaças e controles
+
+| # | Ameaça (OWASP) | Controle | Status |
+|---|---|---|---|
+| T1 | Acesso ao painel sem sessão (2025 A01 / API2) | `preHandler` de sessão em todas as rotas `/api/admin/*`; 401 sem sessão | ✅ PASSA |
+| T2 | Vazamento entre lojistas (A01 / API1 — BOLA) | Toda query do painel filtrada pelo `business_id` da sessão; DELETE e exportação com o mesmo filtro; teste A/B em GET, DELETE e exportação (`api.test.ts`) | ✅ PASSA |
+| T3 | Força bruta no login (A07) | Bloqueio progressivo: 5 falhas / 15 min por IP+conta, 429 + `Retry-After`; erro genérico (não revela se o e-mail existe) | ✅ PASSA |
+| T4 | Senha fraca / senha em claro (A02) | Política mín. 12 caracteres; hash argon2; nunca em claro; troca de senha desloga as outras sessões (B23) | ✅ PASSA |
+| T5 | Admin sem segundo fator (B1) | TOTP (RFC 6238, implementação própria sem dependência) com setup/confirmação/desativação com código; login exige o código quando ativado | ✅ PASSA |
+| T6 | Sessão roubada / sem expiração (A07 / B23) | Token aleatório 32 bytes, só o hash vai ao banco; TTL 1 h; cookie HttpOnly + Secure (prod) + SameSite=Lax; logout destrói no servidor | ✅ PASSA |
+| T7 | Spam / avaliação em massa (A10 / API4) | Rate limit 5 envios/hora por IP; desafio anti-spam de uso único (5 min); honeypot; comentário máx. 1000 caracteres | ✅ PASSA |
+| T8 | Injeção de SQL (A03 / API8) | Consultas parametrizadas em todo `store.ts`/`auth.ts` (`$1`, `$2`…); nenhum SQL concatenado com dado de usuário (só `LIMIT ${Number(limit)}` com número já validado) | ✅ PASSA |
+| T9 | XSS armazenado via comentário (A03) | React escapa a saída por padrão; comentário guardado como texto e nunca interpretado como HTML; CSP `script-src 'self'` | ✅ PASSA |
+| T10 | Vazamento de informação em erro (A09) | Erro genérico + mensagem fixa; stack trace, SQL e caminho interno nunca vão para a resposta (testado) | ✅ PASSA |
+| T11 | Vazamento de segredo no log/código (A02) | Logs só com metadados; senha temporária do seed só no log da primeira subida em dev (nunca em arquivo nem no repo); Gitleaks no CI + secret scanning | ✅ PASSA |
+| T12 | Dependência vulnerável (A03) | `npm audit --audit-level=high` (API + web) + Trivy (imagem e fs) bloqueantes no CI; Dependabot | ✅ PASSA |
+| T13 | Supply chain do CI (A03) | Actions fixadas por SHA; `actions.lock` + job de verificação; permissões mínimas; dependency review em PRs; Scorecard | ✅ PASSA |
+| T14 | Falha aberta (A10 — novo em 2025) | Erro em validação/autorização → negação (400/401/404/429), nunca liberação; erro no job de alertas não derruba o servidor | ✅ PASSA |
+| T15 | Container como root / segredo na imagem (A02) | Dockerfile: usuário `avaliabem` não-root; sem segredo em layer (`.env` nunca copiado); Trivy na imagem | ✅ PASSA |
+| T16 | Clickjacking / MIME sniffing (A02) | Helmet: CSP `frame-ancestors 'none'`, `nosniff`, HSTS, `Referrer-Policy`, `Permissions-Policy` implícita do helmet | ✅ PASSA |
+| T17 | DoS por payload gigante / requisição lenta (A10) | Body limit 64 KB; timeout de conexão 30 s; webhook com `AbortSignal.timeout(10 s)` | ✅ PASSA |
+| T18 | LGPD — dado além do necessário / sem eliminação (B7) | Minimização (nome opcional, IP só como hash); exportação CSV e exclusão de avaliação pelo painel (art. 18); webhook só com contagens | ✅ PASSA |
+| T19 | Auditoria apagada / ação sem registro (B6) | `audit_log` append-only (a aplicação nunca faz UPDATE/DELETE nela); login, logout, update, ack, TOTP, troca de senha e exclusão registrados | ✅ PASSA |
+| T20 | SSRF via webhook de alerta (B10) | O webhook é configurado pelo operador (não pelo visitante); o corpo enviado contém só contagens, sem dado de usuário | ✅ PASSA (ver nota N1) |
+| T21 | CSRF em mutação via cookie (B10) | Cookie `SameSite=Lax` (navegador não o envia em POST cross-site); mutações exigem sessão válida; sem `Authorization` por header em produção no front (cookie first-party) | ✅ PASSA |
+| T22 | Runtime desatualizado (A32) | Node pinado `>=24.22.3` (`engines` + Dockerfile `node:24.22.3-alpine` + CI `setup-node` 24); sem Python como runtime | ✅ PASSA |
+
+## 4. Decisões de arquitetura com impacto em segurança
+
+- **Sem RLS no Postgres (B2 adaptado):** o banco é de operador único (auto-hospedado, um deploy por lojista ou por operador que serve vários lojistas via API). O isolamento por lojista é aplicado **na API** (filtro por `business_id` da sessão em toda query do painel), não por política de linha no banco — porque a API é o único acesso ao banco (não há cliente direto com chave pública, ao contrário de um BaaS). O teste A/B (empresa A × empresa B) cobre GET, DELETE e exportação. Se um dia houver acesso direto ao banco por cliente, RLS passa a ser obrigatório antes.
+- **Sem integração com a API do Google:** o link de avaliação é URL pública configurável. Não há chave de API do Google, OAuth nem publicação automática — elimina uma superfície inteira (credencial de terceiro, escopo OAuth) e respeita os termos do Google.
+- **Sem envio automático de WhatsApp:** o disparo é manual (copiar link/QR). Não há API não oficial (Baileys/Evolution) — elimina o risco de banimento do número. Evolução documentada: API oficial do WhatsApp (Cloud API), com número dedicado.
+- **TOTP próprio (sem dependência):** implementação RFC 6238 com HMAC-SHA1 e janela ±1 passo, testada contra vetores conhecidos em `totp.test.ts`. Sem dependência externa = menos supply chain; o risco é erro de implementação, mitigado pelos testes.
+
+## 5. Exceções registradas (baseline §5)
+
+### E1 — `trustProxy: true` sem proxy reverso em dev (T7 parcial)
+
+- **Item:** B8 (rate limiting por IP).
+- **Motivo:** o servidor confia em `X-Forwarded-For` para o rate limit por IP. Sem proxy reverso na frente, um cliente pode forjar o cabeçalho e driblar o limite por IP (o limite por IP+conta no login continua valendo, porque a conta não é forjável).
+- **Risco aceito:** baixo em dev/demo; em produção o app roda atrás de proxy (Caddy/nginx/Docker) que define o `X-Forwarded-For` real — documentado no `README` e no comentário de `server.ts`.
+- **Gatilho de revisita:** se o deploy passar a expor o app direto na internet sem proxy.
+- **Prazo:** antes de qualquer deploy em produção sem proxy.
+
+### E2 — Backup sem restore testado mensalmente (B12 parcial)
+
+- **Item:** B12 (backup e recuperação).
+- **Motivo:** a v1 usa o volume Docker `pgdata` (persistência local) + exportação CSV pelo painel; não há job de backup automático nem restore testado mensalmente ainda.
+- **Risco aceito:** médio-baixo para a v1 (dados de avaliação são recriáveis a partir do CSV exportado; o volume sobrevive a reinícios do container).
+- **Gatilho de revisita:** primeiro deploy em produção com dados reais de clientes.
+- **Prazo:** até 30 dias após o primeiro deploy em produção — implementar backup diário + restore testado e registrar no README.
+
+### E3 — Sem monitoramento/alerta de uptime (A28)
+
+- **Item:** A28 (monitoramento e alerta).
+- **Motivo:** a v1 não tem monitoramento externo de uptime nem alerta de erro 5xx; os alertas do GitHub (Dependabot, secret scanning) cobrem a parte de dependências.
+- **Risco aceito:** baixo — projeto auto-hospedado de operador único; queda só é percebida por quem opera.
+- **Gatilho de revisita:** primeiro deploy em produção.
+- **Prazo:** próximo ciclo — adicionar check de uptime (ex.: Uptime Kuma auto-hospedado, gratuito) e registrar no README.
+
+## 6. Notas
+
+- **N1 (T20):** o `ALERT_WEBHOOK_URL` é definido pelo operador no `.env`, não por entrada de usuário — não há SSRF por visitante. Se o operador apontar o webhook para um destino interno, é decisão dele; o corpo enviado não contém dado pessoal.
+- **Gitleaks (A1, 2026-12-08):** a varredura inicial achou 2 ocorrências do mesmo valor — o vetor de teste público do RFC 6238 (`GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ`, ASCII `12345678901234567890`) em `src/__tests__/totp.test.ts` e no `dist/` compilado. Não é credencial real (é o vetor oficial do RFC, publicado no próprio RFC). Resolvido com allowlist explícita em `.gitleaks.toml` (só esse valor exato) — o `dist/` nem vai para o repositório. Após a allowlist, `gitleaks detect --source . --no-git` retorna limpo.
+- **Teste adversário (A21, 2026-12-08):** login errado 6× → 429; acesso sem sessão → 401; DELETE de avaliação de outra empresa → 404 e a avaliação permanece; payload inválido (nota 99, comentário vazio) → 400 sem vazar detalhe; XSS `<script>` guardado como texto e exibido escapado; replay de desafio anti-spam → 400. Vetores e resultados em `src/__tests__/api.test.ts` e na verificação funcional documentada no relatório de entrega.
+- **OWASP:** achados mapeados a OWASP Top 10:2025 (web) e API Top 10:2023 na tabela da seção 3 (A30).

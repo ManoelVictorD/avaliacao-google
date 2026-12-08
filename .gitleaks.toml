@@ -1,0 +1,12 @@
+# Gitleaks — allowlist do AvaliaBem.
+#
+# O único "segredo" detectado aqui é o vetor de teste público do RFC 6238
+# (Apêndice B): o segredo base32 do ASCII "12345678901234567890", publicado
+# no próprio RFC e usado só em src/__tests__/totp.test.ts para validar a
+# implementação de TOTP contra o vetor oficial (t=59 → 287082). Não é
+# credencial real, não dá acesso a nada, e está documentado no teste.
+# Qualquer outro segredo continua bloqueando o CI (A1).
+
+[allowlist]
+description = "Vetor de teste público do RFC 6238 (Apêndice B) — não é credencial real."
+regexes = ['''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''']

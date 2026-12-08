@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/*
+ * Identidade visual própria do AvaliaBem (nunca o navy/teal/âmbar da
+ * Armadaine, nunca visual genérico):
+ * - índigo #3730A3 (primária — confiança, marca)
+ * - verde #16A34A (vai para o Google / positivo)
+ * - amarelo-estrela #EAB308 (as estrelas)
+ * - fundo #F8FAFC (claro, respirável)
+ */
+@theme {
+  --color-indigo: #3730a3;
+  --color-indigo-deep: #312e81;
+  --color-indigo-soft: #c7d2fe;
+  --color-verde: #16a34a;
+  --color-verde-dark: #15803d;
+  --color-star: #eab308;
+  --color-star-soft: #fef3c7;
+  --color-fundo: #f8fafc;
+  --color-fundo-deep: #e2e8f0;
+  --color-ink: #1e1b4b;
+  --color-ink-soft: #475569;
+  --font-display: "Georgia", "Times New Roman", serif;
+}
+
+body {
+  background-color: #f8fafc;
+  color: #1e1b4b;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}

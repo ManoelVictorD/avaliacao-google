@@ -1,0 +1,36 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://avaliabem:avaliabem@db:5432/avaliabem
+      PUBLIC_BASE_URL: http://localhost:3000
+      ADMIN_EMAIL: admin@avaliabem.local
+      # Gere com: npm run hash-password -- 'SuaSenhaForte123!'
+      ADMIN_PASSWORD_HASH: ""
+      # Gere com: openssl rand -hex 32
+      SERVER_SECRET: ""
+      ALERT_WEBHOOK_URL: ""
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: avaliabem
+      POSTGRES_PASSWORD: avaliabem
+      POSTGRES_DB: avaliabem
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U avaliabem -d avaliabem"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
