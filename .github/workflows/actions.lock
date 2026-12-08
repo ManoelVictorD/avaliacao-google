@@ -99,3 +99,16 @@ dependencies:
         commit: 'sha1-8e8c483db84b4bee98b60c0593521ed34d9990e8'
         owner_id: 44036562
         repo_id: 197814629
+
+    'zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3':
+        ref: 'v0.9.0'
+        commit: 'sha1-bd12b495c90993a4301c73398142281a61499af3'
+        owner_id: 210636713
+        repo_id: 985558803
+        uses:
+            - 'github/codeql-action@33d7b85da1a04171e211befe2c739303b9a4c066'
+    'actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1':
+        ref: 'v6.3.0'
+        commit: 'sha1-ece7cb06caefa5fff74198d8649806c4678c61a1'
+        owner_id: 44036562
+        repo_id: 192625525
