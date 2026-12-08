@@ -105,8 +105,23 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Instalar Semgrep
-        run: pipx install semgrep==1.188.0 || pip install --break-system-packages semgrep==1.188.0
+        with:
+          persist-credentials: false
+      # A32 — Python do CI com o patch vigente + A17/A34 — Semgrep com
+      # hash pinning: `pip install --require-hashes` com as hashes SHA-256
+      # de `.github/semgrep-requirements.txt` (o Scorecard marcava
+      # "pipCommand not pinned by hash"). Nenhuma versão sem hash entra.
+      - name: Setup Python 3.12 (patch vigente)
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Instalar Semgrep (hash pinning)
+        run: |
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install --require-hashes -r .github/semgrep-requirements.txt
+          "$RUNNER_TEMP/semgrep-venv/bin/semgrep" --version
+          echo "$RUNNER_TEMP/semgrep-venv/bin" >> "$GITHUB_PATH"
       - name: Semgrep — varredura SAST (ERROR bloqueia)
         run: semgrep scan --config auto --severity ERROR --error --sarif --output semgrep.sarif --exclude node_modules --exclude dist --exclude package-lock.json --exclude coverage
       - name: Enviar SARIF ao code scanning
@@ -162,3 +177,20 @@ jobs:
         run: gh actions-lock --verify
         env:
           GH_TOKEN: ${{ github.token }}
+
+  zizmor:
+    name: Zizmor (auditoria dos workflows)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Auditar workflows com zizmor
+        uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
+        with:
+          inputs: .github/workflows/
+          advanced-security: false
+          online-audits: false

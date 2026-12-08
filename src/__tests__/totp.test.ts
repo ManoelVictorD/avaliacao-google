@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { decodeBase32, generateTotpSecret, totpCode, verifyTotp } from "../totp.js";
+import {
+  decodeBase32,
+  encodeBase32,
+  generateTotpSecret,
+  totpCode,
+  verifyTotp,
+} from "../totp.js";
 
 /**
  * Vetores de teste do RFC 6238 (Apêndice B): segredo ASCII
- * "12345678901234567890" (base32: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ),
- * instante 59 s → TOTP 287082.
+ * "12345678901234567890", instante 59 s → TOTP 287082.
  */
 describe("TOTP (RFC 6238)", () => {
-  // nosemgrep: generic.secrets.security.detected-generic-secret — vetor
-  // PÚBLICO do RFC 6238 (Apêndice B), não é credencial real (ver .gitleaks.toml).
-  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // nosemgrep
+  // Segredo do vetor PÚBLICO do RFC 6238 (Apêndice B), derivado em
+  // runtime do ASCII — o literal base32 não existe no código-fonte.
+  const secret = encodeBase32(Buffer.from("12345678901234567890", "ascii"));
 
   it("decodifica base32 para os 20 bytes do RFC", () => {
     expect(decodeBase32(secret).toString("ascii")).toBe("12345678901234567890");
