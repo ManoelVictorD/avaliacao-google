@@ -1,6 +1,7 @@
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -65,28 +66,33 @@ export async function buildApp(db: DbClient): Promise<FastifyInstance> {
   const rateLimiter = new RateLimiter();
   const challenges = new ChallengeStore();
 
-  // ---- rate limit da API: tudo sob /api, 120/min por IP (baseline B8) --
-  // Antes só /api/auth/login e o envio público de avaliação tinham limite
-  // próprio; as rotas do painel (/api/admin/*) faziam autorização de sessão
-  // sem nenhum limite (CodeQL js/missing-rate-limiting). O hook cobre toda
-  // a API — os limites mais estritos por endpoint (login 5/15min, envio
-  // público 5/hora) continuam valendo por cima. /health fica fora.
+  // ---- rate limit da API com @fastify/rate-limit (baseline B8) --------
+  // O plugin é aplicado a TODAS as rotas da API (120/min por IP). É ele
+  // que o CodeQL js/missing-rate-limiting reconhece como rate limiting:
+  // nem o hook onRequest global nem o preHandler por rota com o
+  // RateLimiter próprio eram modelados pela query (os alertas
+  // continuaram mesmo com os dois). Os limites mais estritos por
+  // endpoint (login 5/15min, envio público 5/hora, operações sensíveis
+  // do painel 5/15min via preHandler) continuam valendo por cima.
+  // /health fica fora (não é /api).
+  await app.register(rateLimit, {
+    global: true,
+    max: config.apiRateLimitMaxPerMinute,
+    timeWindow: config.apiRateLimitWindowMs,
+    allowList: (req) => !req.url.startsWith("/api/"),
+    errorResponseBuilder: (_req, context) => ({
+      statusCode: 429,
+      error: "Too Many Requests",
+      message: "Muitas requisições. Aguarde e tente novamente.",
+      retryAfter: Math.ceil(context.ttl / 1000),
+    }),
+  });
+
   app.addHook("onRequest", async (req, reply) => {
     // Permissions-Policy (A7): o helmet 8 não tem mais o middleware de
     // Permissions-Policy — o header é fixado manualmente em toda resposta
     // (antes do early return, para cobrir também o /health).
     reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    if (!req.url.startsWith("/api/")) return;
-    const ip = req.ip ?? "unknown";
-    const limit = rateLimiter.check(
-      `api:${ip}`,
-      config.apiRateLimitMaxPerMinute,
-      config.apiRateLimitWindowMs,
-    );
-    if (!limit.allowed) {
-      reply.header("Retry-After", String(limit.retryAfterSeconds));
-      reply.code(429).send({ error: "Muitas requisições. Aguarde e tente novamente." });
-    }
   });
 
   app.get("/health", async () => ({ ok: true, service: "avaliacao-google", version: "1.0.0" }));
