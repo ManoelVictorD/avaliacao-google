@@ -63,7 +63,7 @@ npm run dev            # API em http://localhost:3000 (banco em memória)
 npm --prefix web run dev  # front em http://localhost:5173 (proxy para a API)
 ```
 
-Sem `ADMIN_PASSWORD_HASH`, a primeira subida cria a conta demo e imprime **uma vez no log** uma senha temporária (nunca usa senha padrão fixa; troque-a no painel e ative o TOTP). Em produção, `SERVER_SECRET` é obrigatório — sem ele o servidor não sobe.
+Sem `ADMIN_PASSWORD_HASH`, a primeira subida cria a conta demo e grava a senha temporária em `data/.avaliabem-temp-password` (modo 0600, só o operador lê) — ela **nunca** aparece no log; o log informa apenas o caminho do arquivo. Apague o arquivo após o primeiro acesso, troque a senha no painel e ative o TOTP. Em produção, `SERVER_SECRET` é obrigatório — sem ele o servidor não sobe.
 
 ### Testes e build
 
@@ -102,8 +102,9 @@ Identidade visual própria: índigo `#3730A3`, verde `#16A34A`, amarelo-estrela 
 - **Rate limiting (B8):** login 5 tentativas / 15 min por IP+conta (bloqueio progressivo, 429 + `Retry-After`); envio público 5/hora por IP.
 - **Audit logging (B6):** tabela `audit_log` append-only (a aplicação nunca faz UPDATE/DELETE nela).
 - **LGPD (B7):** minimização, hash de IP, exportação CSV e exclusão pelo painel.
-- **Headers (A7):** helmet com CSP restritiva (`script-src 'self'`, sem `unsafe-inline`/`unsafe-eval`), HSTS, nosniff, `frame-ancestors 'none'`.
-- **Erro genérico (A8) e logs sem dado sensível (A11).**
+- **Headers (A7):** helmet com CSP restritiva (`script-src 'self'`, sem `unsafe-inline`/`unsafe-eval` em scripts; `style-src` mantém `'unsafe-inline'` porque o painel React usa estilos inline — ver THREAT-MODEL §3), HSTS, nosniff, `frame-ancestors 'none'`, Permissions-Policy (`camera=(), microphone=(), geolocation=()`).
+- **Exposição / TLS (B3):** o compose só publica `127.0.0.1:3000`; em produção, exponha via proxy reverso com TLS (Caddy/nginx) — nunca exponha o app direto. O Postgres não tem porta publicada (só a rede interna do compose) e sua imagem está fixada por digest.
+- **Erro genérico (A8) e logs sem dado sensível (A11)** — a senha temporária da conta demo vai para `data/.avaliabem-temp-password` (0600), nunca para o log.
 - CI com Gitleaks, `npm audit --audit-level=high`, Semgrep + SARIF, Trivy, Scorecard, dependency review, Actions fixadas por SHA + `actions.lock`. Ver [SECURITY.md](SECURITY.md) e [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## Dados de exemplo

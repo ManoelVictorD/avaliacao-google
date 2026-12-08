@@ -1,5 +1,7 @@
 import argon2 from "argon2";
 import { FastifyInstance } from "fastify";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { config } from "./config.js";
 import { createDb, type Db } from "./db.js";
 import { buildApp } from "./server.js";
@@ -25,10 +27,15 @@ async function seed(db: Db): Promise<void> {
       googleUrl: "https://www.google.com/maps/search/?api=1&query=Sal%C3%A3o+Exemplo",
     });
     await createBusinessUser(db.client, { businessId: business.id, email: config.adminEmail, passwordHash: hash });
-    // A senha efêmera é impressa UMA vez no log (não vai para arquivo nem
-    // para o repositório) para o primeiro acesso em desenvolvimento.
+    // A11 — a senha efêmera NUNCA vai para o log: ela é gravada em
+    // `data/.avaliabem-temp-password` (modo 0600, só o operador lê) e o
+    // log informa apenas o caminho. `data/` está no .gitignore.
+    const passwordFile = join(process.cwd(), "data", ".avaliabem-temp-password");
+    mkdirSync(join(process.cwd(), "data"), { recursive: true });
+    writeFileSync(passwordFile, `${config.adminEmail}:${ephemeral}\n`, { mode: 0o600 });
     process.stdout.write(
-      `\n[AvaliaBem] Conta demo criada — e-mail: ${config.adminEmail} | senha temporária: ${ephemeral}\n` +
+      `\n[AvaliaBem] Conta demo criada — e-mail: ${config.adminEmail}\n` +
+        `[AvaliaBem] Senha temporária gravada em: ${passwordFile} (apague o arquivo após o primeiro acesso).\n` +
         `[AvaliaBem] Troque a senha no painel e ative o segundo fator (TOTP).\n\n`,
     );
     return;

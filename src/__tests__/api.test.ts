@@ -61,6 +61,16 @@ describe("página pública de avaliação", () => {
     expect(JSON.parse(res.body).ok).toBe(true);
   });
 
+  it("GET /health traz Permissions-Policy restritiva (A7)", async () => {
+    const res = await app.inject({ method: "GET", url: "/health" });
+    expect(res.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    // X-Frame-Options é o padrão do helmet (SAMEORIGIN); o bloqueio total
+    // de framing é o CSP frame-ancestors 'none'.
+    expect(res.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  });
+
   it("empresa pública existe e empresa inexistente dá 404", async () => {
     const ok = await app.inject({ method: "GET", url: "/api/public/salao-exemplo" });
     expect(ok.statusCode).toBe(200);

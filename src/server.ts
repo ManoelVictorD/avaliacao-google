@@ -50,6 +50,15 @@ export async function buildApp(db: DbClient): Promise<FastifyInstance> {
     crossOriginOpenerPolicy: { policy: "same-origin" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   });
+
+  // Permissions-Policy (A7): o helmet 8 não tem mais o middleware de
+  // Permissions-Policy — o header é fixado manualmente em toda resposta.
+  // Nenhum recurso do app usa câmera, microfone ou geolocalização.
+  app.addHook("onRequest", (_req, reply, done) => {
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    done();
+  });
+
   await app.register(cookie);
 
   // Erro genérico: nunca vazar stack trace, caminho interno ou SQL (A8).
