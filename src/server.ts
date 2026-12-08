@@ -50,15 +50,6 @@ export async function buildApp(db: DbClient): Promise<FastifyInstance> {
     crossOriginOpenerPolicy: { policy: "same-origin" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   });
-
-  // Permissions-Policy (A7): o helmet 8 não tem mais o middleware de
-  // Permissions-Policy — o header é fixado manualmente em toda resposta.
-  // Nenhum recurso do app usa câmera, microfone ou geolocalização.
-  app.addHook("onRequest", (_req, reply, done) => {
-    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    done();
-  });
-
   await app.register(cookie);
 
   // Erro genérico: nunca vazar stack trace, caminho interno ou SQL (A8).
@@ -73,6 +64,26 @@ export async function buildApp(db: DbClient): Promise<FastifyInstance> {
 
   const rateLimiter = new RateLimiter();
   const challenges = new ChallengeStore();
+
+  // ---- rate limit da API: tudo sob /api, 120/min por IP (baseline B8) --
+  // Antes só /api/auth/login e o envio público de avaliação tinham limite
+  // próprio; as rotas do painel (/api/admin/*) faziam autorização de sessão
+  // sem nenhum limite (CodeQL js/missing-rate-limiting). O hook cobre toda
+  // a API — os limites mais estritos por endpoint (login 5/15min, envio
+  // público 5/hora) continuam valendo por cima. /health fica fora.
+  app.addHook("onRequest", async (req, reply) => {
+    if (!req.url.startsWith("/api/")) return;
+    const ip = req.ip ?? "unknown";
+    const limit = rateLimiter.check(
+      `api:${ip}`,
+      config.apiRateLimitMaxPerMinute,
+      config.apiRateLimitWindowMs,
+    );
+    if (!limit.allowed) {
+      reply.header("Retry-After", String(limit.retryAfterSeconds));
+      reply.code(429).send({ error: "Muitas requisições. Aguarde e tente novamente." });
+    }
+  });
 
   app.get("/health", async () => ({ ok: true, service: "avaliacao-google", version: "1.0.0" }));
 
