@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { FastifyReply, FastifyRequest } from "fastify";
 
 /**
  * Rate limiting em memória por chave (IP + rota) — baseline B8.
@@ -24,6 +25,37 @@ export class RateLimiter {
   reset(key: string): void {
     this.hits.delete(key);
   }
+}
+
+/**
+ * Fábrica de middleware de rate limit (hook `preHandler` do Fastify).
+ *
+ * O limite é aplicado ANTES do handler, como middleware da rota — é a
+ * forma que o CodeQL `js/missing-rate-limiting` reconhece: a checagem
+ * feita dentro do handler não conta para a query (ela exige a rota
+ * guardada por um middleware de rate limiting). O comportamento é o
+ * mesmo da checagem que existia dentro dos handlers: mesma chave,
+ * mesmo limite, mesma janela, 429 com `Retry-After`.
+ *
+ * Uso na definição da rota:
+ * `{ preHandler: rateLimitHook(rateLimiter, keyFn, limit, windowMs, mensagem) }`
+ * A chave é derivada da requisição (IP e, quando houver, o identificador
+ * da operação — e-mail no login, usuário da sessão no painel).
+ */
+export function rateLimitHook(
+  rateLimiter: RateLimiter,
+  keyFn: (req: FastifyRequest) => string,
+  limit: number,
+  windowMs: number,
+  message: string,
+): (req: FastifyRequest, reply: FastifyReply) => Promise<void> {
+  return async (req, reply) => {
+    const result = rateLimiter.check(keyFn(req), limit, windowMs);
+    if (!result.allowed) {
+      reply.header("Retry-After", String(result.retryAfterSeconds));
+      reply.code(429).send({ error: message });
+    }
+  };
 }
 
 /** Hash do IP para registro (LGPD: nunca guardar o IP em claro). */

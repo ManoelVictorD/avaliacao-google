@@ -1,8 +1,10 @@
 services:
   app:
     build: .
+    # B3 — o app só escuta em 127.0.0.1; em produção, exponha via proxy
+    # reverso com TLS (Caddy/nginx) — nunca exponha o app direto.
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://avaliabem:avaliabem@db:5432/avaliabem
@@ -19,7 +21,8 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16-alpine
+    # A17 — imagem fixada por digest (postgres:16-alpine, digest do Docker Hub).
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
     environment:
       POSTGRES_USER: avaliabem
       POSTGRES_PASSWORD: avaliabem

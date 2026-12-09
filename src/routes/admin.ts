@@ -32,9 +32,11 @@ import {
   readSessionToken,
 } from "../auth.js";
 import { buildOtpAuthUrl, generateTotpSecret, verifyTotp } from "../totp.js";
+import type { RateLimiter } from "../rateLimit.js";
+import { rateLimitHook } from "../rateLimit.js";
 import { z } from "zod";
 
-type Deps = { db: DbClient };
+type Deps = { db: DbClient; rateLimiter: RateLimiter };
 
 const filterSchema = z.enum(["all", "google", "private"]).default("all");
 
@@ -44,7 +46,31 @@ const filterSchema = z.enum(["all", "google", "private"]).default("all");
  * consulta é filtrada pelo business_id da sessão — nunca pelo body).
  */
 export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<void> {
-  const { db } = deps;
+  const { db, rateLimiter } = deps;
+
+  /**
+   * Rate limit das operações sensíveis do painel (baseline B8) como
+   * middleware (preHandler) — o CodeQL js/missing-rate-limiting só
+   * reconhece a rota como limitada quando o limite é um middleware
+   * guardando a rota. Uma chave por operação (IP + usuário da sessão):
+   * o bloqueio de uma operação (ex.: TOTP) não trava as outras.
+   * Orçamento igual ao do login (5 tentativas / 15 min): o risco é o
+   * mesmo — adivinhação de código TOTP de 6 dígitos ou da senha atual.
+   * O hook de sessão deste contexto roda antes do preHandler da rota,
+   * então `req.session` já está preenchido aqui; se não estiver, a
+   * chave cai para o IP sozinho (a sessão é exigida de todo jeito).
+   */
+  const sensitiveLimit = (op: string) =>
+    rateLimitHook(
+      rateLimiter,
+      (req) => {
+        const session = (req as unknown as { session?: SessionUser }).session;
+        return `${op}:${req.ip ?? "unknown"}:${session?.userId ?? "anon"}`;
+      },
+      config.loginMaxAttempts,
+      config.loginWindowMs,
+      "Muitas tentativas. Aguarde e tente novamente.",
+    );
 
   app.addHook("preHandler", async (req, reply) => {
     const session = await getSessionUser(db, readSessionToken(req));
@@ -153,7 +179,7 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
   });
 
   // --- Segundo fator (TOTP) ---
-  app.post("/api/admin/totp/setup", async (req) => {
+  app.post("/api/admin/totp/setup", { preHandler: sensitiveLimit("totp-setup") }, async (req) => {
     const session = getSession(req);
     const secret = generateTotpSecret();
     // Guarda o segredo pendente na sessão do servidor via cookie assinado
@@ -163,7 +189,7 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
     return { secret, otpauthUrl: buildOtpAuthUrl(secret, session.email) };
   });
 
-  app.post("/api/admin/totp/confirm", async (req, reply) => {
+  app.post("/api/admin/totp/confirm", { preHandler: sensitiveLimit("totp-confirm") }, async (req, reply) => {
     const session = getSession(req);
     const parsed = totpConfirmSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Código inválido." });
@@ -177,7 +203,7 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
     return { ok: true };
   });
 
-  app.post("/api/admin/totp/disable", async (req, reply) => {
+  app.post("/api/admin/totp/disable", { preHandler: sensitiveLimit("totp-disable") }, async (req, reply) => {
     const session = getSession(req);
     const parsed = totpConfirmSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Código inválido." });
@@ -192,7 +218,7 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
   });
 
   // --- Troca de senha (desloga as outras sessões — baseline B23) ---
-  app.post("/api/admin/password", async (req, reply) => {
+  app.post("/api/admin/password", { preHandler: sensitiveLimit("password") }, async (req, reply) => {
     const session = getSession(req);
     const parsed = passwordChangeSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "A nova senha precisa ter ao menos 12 caracteres." });

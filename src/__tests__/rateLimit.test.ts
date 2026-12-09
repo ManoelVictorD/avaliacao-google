@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ChallengeStore, RateLimiter, hashIp } from "../rateLimit.js";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { ChallengeStore, RateLimiter, hashIp, rateLimitHook } from "../rateLimit.js";
 
 describe("RateLimiter (B8)", () => {
   it("permite até o limite e bloqueia depois", () => {
@@ -14,6 +15,54 @@ describe("RateLimiter (B8)", () => {
     const rl = new RateLimiter();
     for (let i = 0; i < 5; i++) rl.check("ip:a", 5, 60_000);
     expect(rl.check("ip:b", 5, 60_000).allowed).toBe(true);
+  });
+});
+
+describe("rateLimitHook (middleware preHandler)", () => {
+  /** Reply mínimo para exercitar o hook sem subir o servidor. */
+  function fakeReply() {
+    const headers: Record<string, string> = {};
+    const calls: { status: number; body: unknown }[] = [];
+    const reply = {
+      header: (k: string, v: string) => {
+        headers[k] = v;
+        return reply;
+      },
+      code: (status: number) => ({
+        send: (body: unknown) => {
+          calls.push({ status, body });
+          return reply;
+        },
+      }),
+    } as unknown as FastifyReply;
+    return { reply, headers, calls };
+  }
+
+  it("não responde nada até o limite e devolve 429 com Retry-After depois", async () => {
+    const rl = new RateLimiter();
+    const hook = rateLimitHook(rl, () => "k", 2, 60_000, "Muitas tentativas.");
+    const req = {} as unknown as FastifyRequest;
+    const { reply, headers, calls } = fakeReply();
+    await hook(req, reply);
+    await hook(req, reply);
+    expect(calls).toHaveLength(0);
+    await hook(req, reply);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].status).toBe(429);
+    expect(calls[0].body).toEqual({ error: "Muitas tentativas." });
+    expect(headers["Retry-After"]).toBeDefined();
+    expect(Number(headers["Retry-After"])).toBeGreaterThan(0);
+  });
+
+  it("a chave vem da requisição — chaves diferentes não se bloqueiam", async () => {
+    const rl = new RateLimiter();
+    const hook = rateLimitHook(rl, (req) => `op:${(req as unknown as { id: string }).id}`, 1, 60_000, "x");
+    const { reply, calls } = fakeReply();
+    await hook({ id: "a" } as unknown as FastifyRequest, reply);
+    await hook({ id: "b" } as unknown as FastifyRequest, reply);
+    expect(calls).toHaveLength(0);
+    await hook({ id: "a" } as unknown as FastifyRequest, reply);
+    expect(calls).toHaveLength(1);
   });
 });
 

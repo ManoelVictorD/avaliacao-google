@@ -29,6 +29,9 @@ export const config = {
   loginMaxAttempts: 5,
   loginWindowMs: 15 * 60 * 1000,
   publicSubmitMaxPerHour: 5,
+  // Rate limit geral da API (hook onRequest no server.ts): 120/min por IP.
+  apiRateLimitMaxPerMinute: 120,
+  apiRateLimitWindowMs: 60 * 1000,
   sessionTtlMs: 60 * 60 * 1000, // sessão de 1 h (baseline B23)
   bodyLimitBytes: 64 * 1024,
 } as const;

@@ -61,6 +61,16 @@ describe("página pública de avaliação", () => {
     expect(JSON.parse(res.body).ok).toBe(true);
   });
 
+  it("GET /health traz Permissions-Policy restritiva (A7)", async () => {
+    const res = await app.inject({ method: "GET", url: "/health" });
+    expect(res.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    // X-Frame-Options é o padrão do helmet (SAMEORIGIN); o bloqueio total
+    // de framing é o CSP frame-ancestors 'none'.
+    expect(res.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  });
+
   it("empresa pública existe e empresa inexistente dá 404", async () => {
     const ok = await app.inject({ method: "GET", url: "/api/public/salao-exemplo" });
     expect(ok.statusCode).toBe(200);
@@ -248,5 +258,90 @@ describe("autenticação e painel", () => {
     expect(res.statusCode).toBe(200);
     const me = await app.inject({ method: "GET", url: "/api/auth/me", headers: { cookie } });
     expect(me.statusCode).toBe(401);
+  });
+});
+
+describe("rate limit nas operações sensíveis do painel (B8)", () => {
+  let adminCookie = "";
+
+  beforeAll(async () => {
+    // A sessão do bloco anterior foi invalidada pelo logout — entra de novo.
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "dono@salaoexemplo.com", password: "SenhaForte123!" },
+    });
+    expect(res.statusCode).toBe(200);
+    adminCookie = String(res.headers["set-cookie"]).split(";")[0];
+  });
+
+  it("TOTP setup: 6º setup seguido → 429 com Retry-After", async () => {
+    for (let i = 0; i < 5; i++) {
+      const r = await app.inject({ method: "POST", url: "/api/admin/totp/setup", headers: { cookie: adminCookie } });
+      expect(r.statusCode).toBe(200);
+    }
+    const blocked = await app.inject({ method: "POST", url: "/api/admin/totp/setup", headers: { cookie: adminCookie } });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers["retry-after"]).toBeDefined();
+  });
+
+  it("TOTP confirm: 6 códigos errados seguidos → 429", async () => {
+    for (let i = 0; i < 5; i++) {
+      const r = await app.inject({
+        method: "POST",
+        url: "/api/admin/totp/confirm",
+        payload: { code: "000000", secret: "JBSWY3DPEHPK3PXP" },
+        headers: { cookie: adminCookie },
+      });
+      expect(r.statusCode).toBe(400);
+    }
+    const blocked = await app.inject({
+      method: "POST",
+      url: "/api/admin/totp/confirm",
+      payload: { code: "000000", secret: "JBSWY3DPEHPK3PXP" },
+      headers: { cookie: adminCookie },
+    });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers["retry-after"]).toBeDefined();
+  });
+
+  it("TOTP disable: 6 códigos errados seguidos → 429", async () => {
+    for (let i = 0; i < 5; i++) {
+      const r = await app.inject({
+        method: "POST",
+        url: "/api/admin/totp/disable",
+        payload: { code: "000000" },
+        headers: { cookie: adminCookie },
+      });
+      expect(r.statusCode).toBe(400);
+    }
+    const blocked = await app.inject({
+      method: "POST",
+      url: "/api/admin/totp/disable",
+      payload: { code: "000000" },
+      headers: { cookie: adminCookie },
+    });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers["retry-after"]).toBeDefined();
+  });
+
+  it("troca de senha: 6 senhas atuais erradas seguidas → 429", async () => {
+    for (let i = 0; i < 5; i++) {
+      const r = await app.inject({
+        method: "POST",
+        url: "/api/admin/password",
+        payload: { currentPassword: "Errada123456!", newPassword: "NovaSenhaForte123!" },
+        headers: { cookie: adminCookie },
+      });
+      expect(r.statusCode).toBe(401);
+    }
+    const blocked = await app.inject({
+      method: "POST",
+      url: "/api/admin/password",
+      payload: { currentPassword: "Errada123456!", newPassword: "NovaSenhaForte123!" },
+      headers: { cookie: adminCookie },
+    });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers["retry-after"]).toBeDefined();
   });
 });
