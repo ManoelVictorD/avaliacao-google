@@ -50,7 +50,7 @@
 | T19 | Auditoria apagada / ação sem registro (B6) | `audit_log` append-only (a aplicação nunca faz UPDATE/DELETE nela); login, logout, update, ack, TOTP, troca de senha e exclusão registrados | ✅ PASSA |
 | T20 | SSRF via webhook de alerta (B10) | O webhook é configurado pelo operador (não pelo visitante); o corpo enviado contém só contagens, sem dado de usuário | ✅ PASSA (ver nota N1) |
 | T21 | CSRF em mutação via cookie (B10) | Cookie `SameSite=Lax` (navegador não o envia em POST cross-site); mutações exigem sessão válida; sem `Authorization` por header em produção no front (cookie first-party) | ✅ PASSA |
-| T22 | Runtime desatualizado (A32) | Node pinado `>=24.22.3` (`engines` + Dockerfile `node:24.22.3-alpine@sha256:116b800c…` + CI `setup-node` 24.22.3); Postgres `16-alpine` fixado por digest no compose; sem Python como runtime (o Python do CI servia só para instalar o Semgrep) | ✅ PASSA |
+| T22 | Runtime desatualizado (A32) | Node pinado `>=24.24.0` (`engines` + Dockerfile `node:24.24.0-alpine@sha256:0b019592…` + CI `setup-node` 24.24.0); Postgres `16-alpine` fixado por digest no compose; sem Python como runtime (o Python do CI servia só para instalar o Semgrep) | ✅ PASSA |
 | T23 | Força bruta em operação sensível do painel (A07 / CWE-307) | TOTP setup/confirmação/desativação e troca de senha com limite 5 tentativas / 15 min por IP+usuário da sessão, como middleware `preHandler` (`rateLimitHook` em `src/rateLimit.ts`, uma chave por operação — o bloqueio de uma não trava as outras); 429 + `Retry-After`; coberto por testes adversários (6ª tentativa → 429) em `src/__tests__/api.test.ts` | ✅ PASSA |
 
 ## 4. Decisões de arquitetura com impacto em segurança

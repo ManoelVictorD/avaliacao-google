@@ -38,7 +38,7 @@ O negócio local implora por avaliação e, sem filtro, leva a avaliação ruim 
 
 ### Pré-requisitos
 
-- Node.js **≥ 24.22.3** (baseline de segurança A32 — o release de 01/dez/2026 corrige CVEs no runtime; o Node 24.22.1 do sistema está abaixo do mínimo, use `~/workspace/tools/node-24.22.3/bin` ou instale a versão pinada).
+- Node.js **≥ 24.24.0** (baseline de segurança A32 — o release de 09/dez/2026 corrige CVEs no runtime; o Node 24.22.1 do sistema está abaixo do mínimo, use `~/workspace/tools/node-24.24.0/bin` ou instale a versão pinada).
 - Docker + Docker Compose (para o modo produção com Postgres). Sem Docker, rode em modo demo (banco em memória).
 
 ### Docker (recomendado)
