@@ -30,39 +30,43 @@ const SCHEMAS = [
 ] as const;
 
 const slugSegment = () =>
-  fc.stringOf(fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), {
-    minLength: 1,
-    maxLength: 10,
-  });
+  fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), minLength: 1,
+    maxLength: 10, });
 
 const slugArb = fc
   .array(slugSegment(), { minLength: 1, maxLength: 5 })
   .map((parts) => parts.join('-'))
   .filter((s) => s.length >= 3 && s.length <= 60);
 
+// Campos com `.trim().min(n)`: só espaços em branco são rejeitados pelo
+// schema (o trim reduz o tamanho), então o arbitrário só gera caracteres
+// não-brancos — o trim vira no-op e o tamanho gerado é o tamanho validado.
+const nonBlank = (min: number, max: number) =>
+  fc.string({
+    unit: fc.constantFrom(
+      ...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+    ),
+    minLength: min,
+    maxLength: max,
+  });
+
 const reviewArb = fc.record({
   rating: fc.integer({ min: 1, max: 5 }),
-  comment: fc.string({ minLength: 1, maxLength: 1000 }),
+  comment: nonBlank(1, 1000),
   authorName: fc.string({ maxLength: 80 }),
   website: fc.constant(''),
   challengeId: fc.string({ minLength: 1, maxLength: 80 }),
-  challengeAnswer: fc.string({ minLength: 1, maxLength: 10 }),
+  challengeAnswer: nonBlank(1, 10),
 });
 
 const businessArb = fc.record({
-  name: fc.string({ minLength: 2, maxLength: 120 }),
+  name: nonBlank(2, 120),
   slug: slugArb,
-  googleUrl: fc
-    .stringOf(fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), {
-      minLength: 1,
-      maxLength: 20,
-    })
+  googleUrl: fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), minLength: 1,
+      maxLength: 20, })
     .map((p) => `https://example.com/${p}`),
-  email: fc
-    .stringOf(fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), {
-      minLength: 1,
-      maxLength: 20,
-    })
+  email: fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), minLength: 1,
+      maxLength: 20, })
     .map((u) => `${u}@example.com`),
   password: fc.string({ minLength: 12, maxLength: 128 }),
 });
