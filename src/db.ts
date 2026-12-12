@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS business_users (
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   totp_secret TEXT,
+  totp_pending_secret TEXT,
+  totp_pending_expires_at TIMESTAMPTZ,
+  totp_last_step BIGINT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -61,6 +64,10 @@ CREATE TABLE IF NOT EXISTS audit_log (
   resource TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE business_users ADD COLUMN IF NOT EXISTS totp_pending_secret TEXT;
+ALTER TABLE business_users ADD COLUMN IF NOT EXISTS totp_pending_expires_at TIMESTAMPTZ;
+ALTER TABLE business_users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
 
 CREATE INDEX IF NOT EXISTS idx_reviews_business_created
   ON reviews (business_id, created_at DESC);

@@ -39,7 +39,9 @@ export async function getSessionUser(
   );
   const row = rows[0] as { user_id: string; business_id: string; email: string; expires_at: string } | undefined;
   if (!row) return null;
-  if (new Date(row.expires_at).getTime() <= Date.now()) return null; // sessão expirada
+  const expiresMs = new Date(row.expires_at).getTime();
+  // expires_at inválido no banco nunca expirava (NaN <= now é falso).
+  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) return null;
   return { userId: row.user_id, businessId: row.business_id, email: row.email };
 }
 

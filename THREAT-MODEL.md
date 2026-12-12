@@ -117,3 +117,6 @@
 
 - **URL:** https://canarytokens.com/traffic/static/s5kkafykuqx37057av4rx09p7/post.jsp — alerta para victorduarterabelo@gmail.com. Tipo URL (nunca credencial): se a URL for acessada, um alerta vai para o e-mail de monitoramento.
 - **Nunca canary do tipo credencial:** tripularia o A1 (Gitleaks) e enfraqueceria a detecção de segredos reais.
+
+## Auditoria 12/12 (passadas 3/4)
+Troca de TOTP exige senha atual e, havendo fator vigente, código dele; segredo pendente vive no servidor (10 min) e nunca vem do body. Replay de TOTP bloqueado pelo último passo aceito (coluna `totp_last_step`, migration 002). Exportação CSV neutraliza fórmula (`= + - @`). Desafios e chaves de rate limit com poda/teto. Login com hash dummy contra enumeração por timing e chave de limite segura para e-mail não-string. `googleUrl` só HTTPS de domínio Google; `SERVER_SECRET` vazio/curto em produção não sobe; sessão com `expires_at` inválido expira. Exportação LGPD segue limitada a 10.000 avaliações por chamada (teto documentado; paginação é evolução futura, sem risco de segurança).

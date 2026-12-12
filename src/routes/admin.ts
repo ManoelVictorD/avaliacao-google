@@ -4,21 +4,27 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { SessionUser } from "../auth.js";
 import { config } from "../config.js";
 import type { DbClient } from "../db.js";
-import { computeStats } from "../routing.js";
 import {
   businessUpdateSchema,
   passwordChangeSchema,
   totpConfirmSchema,
+  totpDisableSchema,
+  totpSetupSchema,
 } from "../schemas.js";
 import {
   acknowledgeAlert,
+  activateTotpSecret,
+  claimTotpStep,
   countPendingAlerts,
   deleteReview,
   dailyEvolution,
   getBusinessById,
+  getUserTotpState,
   listAudit,
   listPendingAlerts,
   listReviews,
+  reviewStatsAggregate,
+  setPendingTotpSecret,
   setUserPasswordHash,
   setUserTotpSecret,
   updateBusiness,
@@ -31,7 +37,7 @@ import {
   getSessionUser,
   readSessionToken,
 } from "../auth.js";
-import { buildOtpAuthUrl, generateTotpSecret, verifyTotp } from "../totp.js";
+import { buildOtpAuthUrl, generateTotpSecret, verifyTotpStep } from "../totp.js";
 import type { RateLimiter } from "../rateLimit.js";
 import { rateLimitHook } from "../rateLimit.js";
 import { z } from "zod";
@@ -121,8 +127,25 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
 
   app.get("/api/admin/stats", async (req) => {
     const session = getSession(req);
-    const reviews = await listReviews(db, session.businessId, "all", 10_000);
-    const stats = computeStats(reviews.map((r) => ({ rating: r.rating, destination: r.destination })));
+    const agg = await reviewStatsAggregate(db, session.businessId);
+    // Agrega a partir das contagens (sem materializar uma linha por avaliação).
+    const total = agg.reduce((sum, a) => sum + a.n, 0);
+    const byRating: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let ratingSum = 0;
+    let toGoogle = 0;
+    for (const a of agg) {
+      byRating[a.rating] = (byRating[a.rating] ?? 0) + a.n;
+      ratingSum += a.rating * a.n;
+      if (a.destination === "google") toGoogle += a.n;
+    }
+    const stats = {
+      total,
+      average: total === 0 ? 0 : Math.round((ratingSum / total) * 10) / 10,
+      toGoogle,
+      privateCount: total - toGoogle,
+      googleShare: total === 0 ? 0 : Math.round((toGoogle / total) * 100),
+      byRating,
+    };
     const evolution = await dailyEvolution(db, session.businessId, 30);
     const pendingAlerts = await countPendingAlerts(db, session.businessId);
     return { ...stats, evolution, pendingAlerts };
@@ -179,13 +202,39 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
   });
 
   // --- Segundo fator (TOTP) ---
-  app.post("/api/admin/totp/setup", { preHandler: sensitiveLimit("totp-setup") }, async (req) => {
+  // Auditoria 12/12 (bloqueante): sessão roubada trocava o 2º fator sem
+  // provar senha nem o fator atual, e o segredo vinha do body. Agora:
+  // setup/confirm exigem a SENHA atual; se já há TOTP, exigem também um
+  // código do fator VIGENTE; o segredo pendente nasce e vive no servidor
+  // (10 min), nunca vem do body; código aceito consome o passo (anti-replay).
+  const checkPasswordAndCurrentTotp = async (
+    userId: string,
+    currentPassword: string,
+    currentCode: string | undefined,
+  ): Promise<{ ok: true; state: NonNullable<Awaited<ReturnType<typeof getUserTotpState>>>; currentStep: number | null } | { ok: false; status: number; error: string }> => {
+    const state = await getUserTotpState(db, userId);
+    if (!state) return { ok: false, status: 404, error: "Usuário não encontrado." };
+    if (!(await argon2.verify(state.passwordHash, currentPassword))) {
+      return { ok: false, status: 401, error: "Senha atual incorreta." };
+    }
+    let currentStep: number | null = null;
+    if (state.totpSecret) {
+      currentStep = currentCode ? verifyTotpStep(state.totpSecret, currentCode) : null;
+      if (currentStep === null || (state.lastStep !== null && currentStep <= state.lastStep)) {
+        return { ok: false, status: 400, error: "Informe um código válido do autenticador atual para trocar o segundo fator." };
+      }
+    }
+    return { ok: true, state, currentStep };
+  };
+
+  app.post("/api/admin/totp/setup", { preHandler: sensitiveLimit("totp-setup") }, async (req, reply) => {
     const session = getSession(req);
+    const parsed = totpSetupSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Informe a senha atual para configurar o segundo fator." });
+    const check = await checkPasswordAndCurrentTotp(session.userId, parsed.data.currentPassword, parsed.data.currentCode);
+    if (!check.ok) return reply.code(check.status).send({ error: check.error });
     const secret = generateTotpSecret();
-    // Guarda o segredo pendente na sessão do servidor via cookie assinado
-    // simples: devolve o segredo ao front APENAS nesta resposta; a
-    // confirmação com o código é o que persiste. (O segredo pendente vive
-    // no front até a confirmação — fluxo de setup, não de login.)
+    await setPendingTotpSecret(db, session.userId, secret, new Date(Date.now() + 10 * 60 * 1000).toISOString());
     return { secret, otpauthUrl: buildOtpAuthUrl(secret, session.email) };
   });
 
@@ -193,23 +242,32 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
     const session = getSession(req);
     const parsed = totpConfirmSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Código inválido." });
-    const body = req.body as { secret?: string };
-    const secret = typeof body.secret === "string" ? body.secret : "";
-    if (!/^[A-Z2-7]{16,64}$/.test(secret) || !verifyTotp(secret, parsed.data.code)) {
+    const check = await checkPasswordAndCurrentTotp(session.userId, parsed.data.currentPassword, parsed.data.currentCode);
+    if (!check.ok) return reply.code(check.status).send({ error: check.error });
+    const { state, currentStep } = check;
+    const pending = state.pendingSecret;
+    const pendingExpires = state.pendingExpiresAt ? new Date(state.pendingExpiresAt).getTime() : NaN;
+    if (!pending || !Number.isFinite(pendingExpires) || pendingExpires <= Date.now()) {
+      return reply.code(400).send({ error: "Configuração expirada. Gere um novo segredo." });
+    }
+    const newStep = verifyTotpStep(pending, parsed.data.code);
+    if (newStep === null) {
       return reply.code(400).send({ error: "Código incorreto. Confira o app autenticador e tente de novo." });
     }
-    await setUserTotpSecret(db, session.userId, secret);
+    // Consome os passos dos dois fatores: nenhum dos códigos pode repetir.
+    const consumedStep = Math.max(newStep, currentStep ?? newStep);
+    await activateTotpSecret(db, session.userId, pending, consumedStep);
     await audit(db, { businessId: session.businessId, actor: session.email, action: "totp.enabled", resource: `user:${session.userId}` });
     return { ok: true };
   });
 
   app.post("/api/admin/totp/disable", { preHandler: sensitiveLimit("totp-disable") }, async (req, reply) => {
     const session = getSession(req);
-    const parsed = totpConfirmSchema.safeParse(req.body);
+    const parsed = totpDisableSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Código inválido." });
-    const { rows } = await db.query(`SELECT totp_secret FROM business_users WHERE id = $1`, [session.userId]);
-    const current = (rows[0] as { totp_secret: string | null } | undefined)?.totp_secret;
-    if (!current || !verifyTotp(current, parsed.data.code)) {
+    const state = await getUserTotpState(db, session.userId);
+    const step = state?.totpSecret ? verifyTotpStep(state.totpSecret, parsed.data.code) : null;
+    if (!state?.totpSecret || step === null || !(await claimTotpStep(db, session.userId, step))) {
       return reply.code(400).send({ error: "Código incorreto." });
     }
     await setUserTotpSecret(db, session.userId, null);
@@ -241,7 +299,13 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
     const session = getSession(req);
     const reviews = await listReviews(db, session.businessId, "all", 10_000);
     const header = "id,rating,comment,author_name,destination,created_at\n";
-    const esc = (v: string | null) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    // CSV injection: célula começando com = + - @ (ou tab/CR antes) vira
+    // fórmula no Excel/Sheets do lojista — prefixa apóstrofo (auditoria 12/12).
+    const esc = (v: string | null) => {
+      let text = String(v ?? "");
+      if (/^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    };
     const csv =
       header +
       reviews

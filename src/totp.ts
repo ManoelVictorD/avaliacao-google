@@ -78,17 +78,31 @@ export function totpCode(secretBase32: string, at: Date = new Date()): string {
   return hotp(secret, counter);
 }
 
-/** Verifica o código aceitando o passo atual e ±1 (tolerância de relógio). */
-export function verifyTotp(secretBase32: string, code: string, at: Date = new Date()): boolean {
-  if (!/^\d{6}$/.test(code)) return false;
-  const secret = decodeBase32(secretBase32);
+/**
+ * Verifica o código aceitando o passo atual e ±1 e devolve O PASSO aceito
+ * (null = inválido). Guardar o último passo aceito por usuário é o que
+ * impede replay do mesmo código dentro da janela de ~90 s (auditoria 12/12).
+ */
+export function verifyTotpStep(secretBase32: string, code: string, at: Date = new Date()): number | null {
+  if (!/^\d{6}$/.test(code)) return null;
+  let secret: Buffer;
+  try {
+    secret = decodeBase32(secretBase32);
+  } catch {
+    return null;
+  }
   const now = Math.floor(at.getTime() / 1000 / 30);
   const codeBuf = Buffer.from(code);
   for (const step of [-1, 0, 1]) {
     const expected = Buffer.from(hotp(secret, BigInt(now + step)));
-    if (expected.length === codeBuf.length && timingSafeEqual(expected, codeBuf)) return true;
+    if (expected.length === codeBuf.length && timingSafeEqual(expected, codeBuf)) return now + step;
   }
-  return false;
+  return null;
+}
+
+/** Verifica o código aceitando o passo atual e ±1 (tolerância de relógio). */
+export function verifyTotp(secretBase32: string, code: string, at: Date = new Date()): boolean {
+  return verifyTotpStep(secretBase32, code, at) !== null;
 }
 
 export function buildOtpAuthUrl(secret: string, account: string, issuer = "AvaliaBem"): string {

@@ -83,9 +83,16 @@ export const client = {
   updateBusiness: (body: Record<string, unknown>) =>
     api<{ ok: boolean }>("/api/admin/business", { method: "PATCH", body: JSON.stringify(body) }),
   getAudit: () => api<{ entries: { actor: string; action: string; resource: string; created_at: string }[] }>("/api/admin/audit"),
-  totpSetup: () => api<{ secret: string; otpauthUrl: string }>("/api/admin/totp/setup", { method: "POST", body: "{}" }),
-  totpConfirm: (secret: string, code: string) =>
-    api<{ ok: boolean }>("/api/admin/totp/confirm", { method: "POST", body: JSON.stringify({ secret, code }) }),
+  totpSetup: (currentPassword: string, currentCode?: string) =>
+    api<{ secret: string; otpauthUrl: string }>("/api/admin/totp/setup", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, currentCode: currentCode || undefined }),
+    }),
+  totpConfirm: (code: string, currentPassword: string, currentCode?: string) =>
+    api<{ ok: boolean }>("/api/admin/totp/confirm", {
+      method: "POST",
+      body: JSON.stringify({ code, currentPassword, currentCode: currentCode || undefined }),
+    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     api<{ ok: boolean }>("/api/admin/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
 };

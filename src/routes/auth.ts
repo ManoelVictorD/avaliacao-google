@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "../config.js";
 import type { DbClient } from "../db.js";
 import { loginSchema } from "../schemas.js";
-import { getUserByEmail } from "../store.js";
+import { claimTotpStep, getUserByEmail } from "../store.js";
 import { audit } from "../audit.js";
 import {
   SESSION_COOKIE,
@@ -12,7 +12,7 @@ import {
   getSessionUser,
   readSessionToken,
 } from "../auth.js";
-import { verifyTotp } from "../totp.js";
+import { verifyTotpStep } from "../totp.js";
 import type { RateLimiter } from "../rateLimit.js";
 import { rateLimitHook } from "../rateLimit.js";
 
@@ -35,8 +35,18 @@ export async function authRoutes(app: FastifyInstance, deps: Deps): Promise<void
    * o e-mail validado) — a normalização é a mesma do schema (trim +
    * minúsculas), então as duas chaves são sempre idênticas.
    */
-  const loginLimitKey = (ip: string, email: string | undefined): string =>
-    `login:${ip}:${email ? email.trim().toLowerCase() : "unknown"}`;
+  // E-mail cru do body pode ser número/objeto/gigante: nunca .trim() sem
+  // checar tipo (500 em vez de 400) e nunca chave gigante no Map.
+  const loginLimitKey = (ip: string, email: unknown): string =>
+    `login:${ip}:${typeof email === "string" && email.length <= 254 ? email.trim().toLowerCase() : "unknown"}`;
+
+  // Hash dummy para igualar o timing de e-mail inexistente ao de senha
+  // errada (enumeração por timing — auditoria 12/12).
+  let dummyHash: Promise<string> | null = null;
+  const getDummyHash = (): Promise<string> => {
+    dummyHash ??= argon2.hash(`dummy-${Math.random()}-${Date.now()}`);
+    return dummyHash;
+  };
 
   // Rate limit como middleware (preHandler) — baseline B8. A checagem
   // dentro do handler foi movida para cá: o CodeQL js/missing-rate-limiting
@@ -50,7 +60,7 @@ export async function authRoutes(app: FastifyInstance, deps: Deps): Promise<void
         (req) =>
           loginLimitKey(
             req.ip ?? "unknown",
-            (req.body as { email?: unknown } | undefined)?.email as string | undefined,
+            (req.body as { email?: unknown } | undefined)?.email,
           ),
         config.loginMaxAttempts,
         config.loginWindowMs,
@@ -68,14 +78,17 @@ export async function authRoutes(app: FastifyInstance, deps: Deps): Promise<void
       const limitKey = loginLimitKey(ip, email);
 
       const user = await getUserByEmail(db, email);
-      const passwordOk = user ? await argon2.verify(user.password_hash, password) : false;
+      const passwordOk = await argon2.verify(user?.password_hash ?? (await getDummyHash()), password);
       if (!user || !passwordOk) {
         return reply.code(401).send({ error: "E-mail ou senha inválidos." });
       }
 
       // Segundo fator (TOTP) quando ativado — sem ele, não entra.
       if (user.totp_secret) {
-        if (!totpCode || !verifyTotp(user.totp_secret, totpCode)) {
+        const step = totpCode ? verifyTotpStep(user.totp_secret, totpCode) : null;
+        // Anti-replay: o passo aceito é consumido; o mesmo código não
+        // entra de novo dentro da janela de tolerância.
+        if (step === null || !(await claimTotpStep(db, user.id, step))) {
           return reply.code(401).send({ error: "Código de autenticação inválido ou ausente." });
         }
       }

@@ -277,10 +277,10 @@ describe("rate limit nas operações sensíveis do painel (B8)", () => {
 
   it("TOTP setup: 6º setup seguido → 429 com Retry-After", async () => {
     for (let i = 0; i < 5; i++) {
-      const r = await app.inject({ method: "POST", url: "/api/admin/totp/setup", headers: { cookie: adminCookie } });
+      const r = await app.inject({ method: "POST", url: "/api/admin/totp/setup", payload: { currentPassword: "SenhaForte123!" }, headers: { cookie: adminCookie } });
       expect(r.statusCode).toBe(200);
     }
-    const blocked = await app.inject({ method: "POST", url: "/api/admin/totp/setup", headers: { cookie: adminCookie } });
+    const blocked = await app.inject({ method: "POST", url: "/api/admin/totp/setup", payload: { currentPassword: "SenhaForte123!" }, headers: { cookie: adminCookie } });
     expect(blocked.statusCode).toBe(429);
     expect(blocked.headers["retry-after"]).toBeDefined();
   });
@@ -290,7 +290,7 @@ describe("rate limit nas operações sensíveis do painel (B8)", () => {
       const r = await app.inject({
         method: "POST",
         url: "/api/admin/totp/confirm",
-        payload: { code: "000000", secret: "JBSWY3DPEHPK3PXP" },
+        payload: { code: "000000", currentPassword: "SenhaForte123!" },
         headers: { cookie: adminCookie },
       });
       expect(r.statusCode).toBe(400);
@@ -298,7 +298,7 @@ describe("rate limit nas operações sensíveis do painel (B8)", () => {
     const blocked = await app.inject({
       method: "POST",
       url: "/api/admin/totp/confirm",
-      payload: { code: "000000", secret: "JBSWY3DPEHPK3PXP" },
+      payload: { code: "000000", currentPassword: "SenhaForte123!" },
       headers: { cookie: adminCookie },
     });
     expect(blocked.statusCode).toBe(429);

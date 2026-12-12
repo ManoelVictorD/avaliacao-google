@@ -20,11 +20,16 @@ export const config = {
   adminPasswordHash: process.env.ADMIN_PASSWORD_HASH ?? "",
   alertWebhookUrl: process.env.ALERT_WEBHOOK_URL ?? "",
   corsOrigin: process.env.CORS_ORIGIN ?? "",
-  serverSecret:
-    process.env.SERVER_SECRET ??
-    (process.env.NODE_ENV === "production"
-      ? required("SERVER_SECRET")
-      : "dev-only-secret-troque-em-producao"),
+  serverSecret: (() => {
+    const raw = process.env.SERVER_SECRET?.trim() ?? "";
+    if (raw.length >= 16) return raw;
+    // Vazio/curto em produção NÃO passa (o `??` antigo aceitava "").
+    if (process.env.NODE_ENV === "production") {
+      if (!raw) return required("SERVER_SECRET");
+      throw new Error("SERVER_SECRET precisa ter ao menos 16 caracteres em produção");
+    }
+    return raw || "dev-only-secret-troque-em-producao";
+  })(),
   // Limites anti-abuso (baseline B8)
   loginMaxAttempts: 5,
   loginWindowMs: 15 * 60 * 1000,

@@ -1,5 +1,4 @@
 import type { DbClient } from "../db.js";
-import { countPendingAlerts } from "../store.js";
 
 /**
  * Job diário de alertas (node-cron, 09:00): avaliações privadas novas
@@ -13,24 +12,36 @@ import { countPendingAlerts } from "../store.js";
  * O job nunca falha a subida do servidor: erro de rede é logado e seguido.
  */
 export async function runAlertJob(db: DbClient, webhookUrl: string): Promise<{ businessesChecked: number; alertsSent: number }> {
-  const { rows } = await db.query(`SELECT id FROM businesses`);
+  // Uma consulta agregada (antes: N+1 sequencial) e webhooks com
+  // concorrência limitada (antes: até 10 s por empresa, em série).
+  const { rows } = await db.query(
+    `SELECT b.id AS id, COUNT(r.id)::text AS pending
+     FROM businesses b
+     LEFT JOIN reviews r ON r.business_id = b.id AND r.destination = 'private' AND r.alert_acknowledged = FALSE
+     GROUP BY b.id`,
+  );
+  const pendentes = (rows as { id: string; pending: string }[]).filter((r) => Number(r.pending) > 0);
   let alertsSent = 0;
-  for (const row of rows as { id: string }[]) {
-    const pending = await countPendingAlerts(db, row.id);
-    if (pending === 0) continue;
-    if (webhookUrl) {
-      try {
-        const res = await fetch(webhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "private_reviews_pending", businessId: row.id, count: pending }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (res.ok) alertsSent += 1;
-      } catch {
-        // Rede do webhook fora do ar: o alerta continua no painel.
+  if (webhookUrl) {
+    const queue = [...pendentes];
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const row = queue.shift();
+        if (!row) return;
+        try {
+          const res = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "private_reviews_pending", businessId: row.id, count: Number(row.pending) }),
+            signal: AbortSignal.timeout(5_000),
+          });
+          if (res.ok) alertsSent += 1;
+        } catch {
+          // Rede do webhook fora do ar: o alerta continua no painel.
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(5, queue.length) }, () => worker()));
   }
   return { businessesChecked: rows.length, alertsSent };
 }

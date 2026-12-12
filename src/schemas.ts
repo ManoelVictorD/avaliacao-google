@@ -2,6 +2,35 @@ import { z } from "zod";
 
 // Baseline A9: toda entrada externa é validada com schema (Zod) ANTES de usar.
 
+/**
+ * googleUrl só pode apontar para o Google (auditoria 12/12): o link é
+ * exibido como "Avaliar no Google" — domínio arbitrário viraria phishing
+ * com a marca. HTTPS obrigatório + host Google (google.*, g.page,
+ * maps.app.goo.gl).
+ */
+export function isGoogleUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  return (
+    host === "g.page" ||
+    host === "maps.app.goo.gl" ||
+    /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host)
+  );
+}
+
+const googleUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .max(500)
+  .refine(isGoogleUrl, "googleUrl tem que ser um link HTTPS do Google (google.com, g.page)");
+
 export const slugSchema = z
   .string()
   .min(3)
@@ -11,14 +40,14 @@ export const slugSchema = z
 export const businessCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   slug: slugSchema,
-  googleUrl: z.string().trim().url().max(500),
+  googleUrl: googleUrlSchema,
   email: z.string().trim().email().max(160).toLowerCase(),
   password: z.string().min(12).max(128),
 });
 
 export const businessUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
-  googleUrl: z.string().trim().url().max(500).optional(),
+  googleUrl: googleUrlSchema.optional(),
   thankYouMessage: z.string().trim().min(1).max(280).optional(),
 });
 
@@ -42,8 +71,22 @@ export const loginSchema = z.object({
     .optional(),
 });
 
+const totpCodeSchema = z.string().trim().regex(/^\d{6}$/);
+
+/** Setup do TOTP exige a senha atual (sessão roubada não troca o 2º fator). */
+export const totpSetupSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  currentCode: totpCodeSchema.optional(),
+});
+
 export const totpConfirmSchema = z.object({
-  code: z.string().trim().regex(/^\d{6}$/),
+  code: totpCodeSchema,
+  currentPassword: z.string().min(1).max(128),
+  currentCode: totpCodeSchema.optional(),
+});
+
+export const totpDisableSchema = z.object({
+  code: totpCodeSchema,
 });
 
 export const passwordChangeSchema = z.object({

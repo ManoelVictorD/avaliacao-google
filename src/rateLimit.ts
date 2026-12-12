@@ -7,23 +7,45 @@ import type { FastifyReply, FastifyRequest } from "fastify";
  * quando passa do limite. Em produção multi-instância, trocar por Redis
  * (a interface é a mesma: `check(key, limit, windowMs)`).
  */
+export const MAX_RATE_LIMIT_KEYS = 10_000;
+export const MAX_CHALLENGES = 10_000;
+
 export class RateLimiter {
-  private hits = new Map<string, number[]>();
+  private hits = new Map<string, { times: number[]; windowMs: number }>();
+
+  /** Poda chaves cuja janela já expirou (memória limitada — auditoria 12/12). */
+  private prune(now: number): void {
+    for (const [key, entry] of this.hits) {
+      const last = entry.times[entry.times.length - 1] ?? 0;
+      if (now - last >= entry.windowMs) this.hits.delete(key);
+    }
+  }
 
   check(key: string, limit: number, windowMs: number): { allowed: boolean; retryAfterSeconds: number } {
     const now = Date.now();
-    const list = (this.hits.get(key) ?? []).filter((t) => now - t < windowMs);
+    const safeKey = key.slice(0, 256);
+    if (!this.hits.has(safeKey) && this.hits.size >= MAX_RATE_LIMIT_KEYS) this.prune(now);
+    if (!this.hits.has(safeKey) && this.hits.size >= MAX_RATE_LIMIT_KEYS) {
+      return { allowed: false, retryAfterSeconds: 60 };
+    }
+    const list = (this.hits.get(safeKey)?.times ?? []).filter((t) => now - t < windowMs);
     if (list.length >= limit) {
       const oldest = list[0] ?? now;
+      this.hits.set(safeKey, { times: list, windowMs });
       return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)) };
     }
     list.push(now);
-    this.hits.set(key, list);
+    this.hits.set(safeKey, { times: list, windowMs });
     return { allowed: true, retryAfterSeconds: 0 };
   }
 
   reset(key: string): void {
-    this.hits.delete(key);
+    this.hits.delete(key.slice(0, 256));
+  }
+
+  /** Nº de chaves vivas (testes/observabilidade). */
+  get size(): number {
+    return this.hits.size;
   }
 }
 
@@ -73,11 +95,26 @@ export class ChallengeStore {
   private challenges = new Map<string, { answer: number; expiresAt: number }>();
 
   issue(): { id: string; question: string } {
+    const now = Date.now();
+    // Poda expirados e teto de entradas: GET em loop não cresce o Map
+    // sem limite (auditoria 12/12).
+    for (const [id, entry] of this.challenges) {
+      if (now > entry.expiresAt) this.challenges.delete(id);
+    }
+    while (this.challenges.size >= MAX_CHALLENGES) {
+      const oldest = this.challenges.keys().next().value as string;
+      this.challenges.delete(oldest);
+    }
     const a = 2 + Math.floor(Math.random() * 8);
     const b = 2 + Math.floor(Math.random() * 8);
     const id = randomBytes(16).toString("hex");
-    this.challenges.set(id, { answer: a + b, expiresAt: Date.now() + 5 * 60 * 1000 });
+    this.challenges.set(id, { answer: a + b, expiresAt: now + 5 * 60 * 1000 });
     return { id, question: `Quanto é ${a} + ${b}?` };
+  }
+
+  /** Nº de desafios vivos (testes/observabilidade). */
+  get size(): number {
+    return this.challenges.size;
   }
 
   /** Consome o desafio (uso único) e diz se a resposta está certa. */

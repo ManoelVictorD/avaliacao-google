@@ -264,6 +264,8 @@ function SettingsTab({ info, onSaved }: { info: BusinessInfo; onSaved: () => voi
   const [error, setError] = useState("");
   const [totpSecret, setTotpSecret] = useState("");
   const [totpCode, setTotpCode] = useState("");
+  const [totpPassword, setTotpPassword] = useState("");
+  const [totpCurrentCode, setTotpCurrentCode] = useState("");
   const [totpMsg, setTotpMsg] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -280,14 +282,18 @@ function SettingsTab({ info, onSaved }: { info: BusinessInfo; onSaved: () => voi
   }
 
   async function setupTotp() {
-    const res = await client.totpSetup();
-    setTotpSecret(res.secret);
-    setTotpMsg(`Cadastre este segredo no seu app autenticador: ${res.secret}`);
+    try {
+      const res = await client.totpSetup(totpPassword, totpCurrentCode || undefined);
+      setTotpSecret(res.secret);
+      setTotpMsg(`Cadastre este segredo no seu app autenticador: ${res.secret}`);
+    } catch (err) {
+      setTotpMsg(err instanceof Error ? err.message : "Não foi possível gerar o segredo.");
+    }
   }
 
   async function confirmTotp() {
     try {
-      await client.totpConfirm(totpSecret, totpCode);
+      await client.totpConfirm(totpCode, totpPassword, totpCurrentCode || undefined);
       setTotpMsg("Segundo fator ativado! O próximo login vai pedir o código.");
       setTotpSecret("");
       setTotpCode("");
@@ -330,6 +336,10 @@ function SettingsTab({ info, onSaved }: { info: BusinessInfo; onSaved: () => voi
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-display text-lg font-bold text-indigo-deep">Segundo fator (TOTP)</h3>
         <p className="mt-1 text-sm text-ink-soft">Protege o painel: mesmo com a senha, ninguém entra sem o código do seu autenticador.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input type="password" value={totpPassword} onChange={(e) => setTotpPassword(e.target.value)} placeholder="Senha atual" autoComplete="current-password" className="w-56 rounded-2xl border border-slate-200 bg-fundo px-4 py-2.5 outline-none focus:border-indigo" />
+          <input value={totpCurrentCode} onChange={(e) => setTotpCurrentCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Código atual (se já tem 2FA)" inputMode="numeric" className="w-56 rounded-2xl border border-slate-200 bg-fundo px-4 py-2.5 outline-none focus:border-indigo" />
+        </div>
         {!totpSecret ? (
           <button onClick={() => void setupTotp()} className="mt-4 rounded-full border border-indigo px-5 py-2.5 text-sm font-bold text-indigo-deep hover:bg-fundo">Ativar segundo fator</button>
         ) : (

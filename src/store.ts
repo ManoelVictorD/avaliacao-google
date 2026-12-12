@@ -1,6 +1,12 @@
 import type { DbClient } from "./db.js";
 import { newId } from "./db.js";
 
+/** LIMIT sempre inteiro clampado — NaN/negativo nunca vira erro SQL. */
+export function clampLimit(limit: number, max = 10_000): number {
+  if (!Number.isFinite(limit)) return 100;
+  return Math.min(Math.max(Math.floor(limit), 1), max);
+}
+
 export type Business = {
   id: string;
   slug: string;
@@ -100,6 +106,61 @@ export async function setUserTotpSecret(db: DbClient, userId: string, secret: st
   await db.query(`UPDATE business_users SET totp_secret = $1 WHERE id = $2`, [secret, userId]);
 }
 
+export type TotpState = {
+  passwordHash: string;
+  totpSecret: string | null;
+  pendingSecret: string | null;
+  pendingExpiresAt: string | null;
+  lastStep: number | null;
+};
+
+export async function getUserTotpState(db: DbClient, userId: string): Promise<TotpState | null> {
+  const { rows } = await db.query(
+    `SELECT password_hash, totp_secret, totp_pending_secret, totp_pending_expires_at, totp_last_step
+     FROM business_users WHERE id = $1`,
+    [userId],
+  );
+  const r = rows[0] as Record<string, unknown> | undefined;
+  if (!r) return null;
+  return {
+    passwordHash: String(r.password_hash),
+    totpSecret: (r.totp_secret as string | null) ?? null,
+    pendingSecret: (r.totp_pending_secret as string | null) ?? null,
+    pendingExpiresAt: r.totp_pending_expires_at ? String(r.totp_pending_expires_at) : null,
+    lastStep: r.totp_last_step === null || r.totp_last_step === undefined ? null : Number(r.totp_last_step),
+  };
+}
+
+export async function setPendingTotpSecret(db: DbClient, userId: string, secret: string, expiresAt: string): Promise<void> {
+  await db.query(
+    `UPDATE business_users SET totp_pending_secret = $1, totp_pending_expires_at = $2 WHERE id = $3`,
+    [secret, expiresAt, userId],
+  );
+}
+
+/** Ativa o segredo pendente e registra o passo aceito (anti-replay). */
+export async function activateTotpSecret(db: DbClient, userId: string, secret: string, step: number): Promise<void> {
+  await db.query(
+    `UPDATE business_users
+     SET totp_secret = $1, totp_pending_secret = NULL, totp_pending_expires_at = NULL, totp_last_step = $2
+     WHERE id = $3`,
+    [secret, step, userId],
+  );
+}
+
+/**
+ * Consome um passo TOTP: só aceita passo maior que o último aceito.
+ * UPDATE condicional = atômico mesmo com logins concorrentes.
+ */
+export async function claimTotpStep(db: DbClient, userId: string, step: number): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE business_users SET totp_last_step = $1
+     WHERE id = $2 AND (totp_last_step IS NULL OR totp_last_step < $1)`,
+    [step, userId],
+  );
+  return rowCount > 0;
+}
+
 export async function setUserPasswordHash(db: DbClient, userId: string, hash: string): Promise<void> {
   await db.query(`UPDATE business_users SET password_hash = $1 WHERE id = $2`, [hash, userId]);
 }
@@ -137,7 +198,7 @@ export async function listReviews(
     `SELECT id, business_id, rating, comment, author_name, destination,
             alert_acknowledged, created_at
      FROM reviews WHERE business_id = $1 ${where}
-     ORDER BY created_at DESC LIMIT ${Number(limit)}`,
+     ORDER BY created_at DESC LIMIT ${clampLimit(limit)}`,
     params,
   );
   return rows as ReviewRow[];
@@ -225,8 +286,25 @@ export async function countPendingAlerts(db: DbClient, businessId: string): Prom
 export async function listAudit(db: DbClient, businessId: string, limit = 50): Promise<Record<string, unknown>[]> {
   const { rows } = await db.query(
     `SELECT actor, action, resource, created_at FROM audit_log
-     WHERE business_id = $1 ORDER BY created_at DESC LIMIT ${Number(limit)}`,
+     WHERE business_id = $1 ORDER BY created_at DESC LIMIT ${clampLimit(limit)}`,
     [businessId],
   );
   return rows;
+}
+
+/** Agregado de estatísticas no banco (sem carregar 10 000 linhas). */
+export async function reviewStatsAggregate(
+  db: DbClient,
+  businessId: string,
+): Promise<{ rating: number; destination: "google" | "private"; n: number }[]> {
+  const { rows } = await db.query(
+    `SELECT rating, destination, COUNT(*)::text AS n FROM reviews
+     WHERE business_id = $1 GROUP BY rating, destination`,
+    [businessId],
+  );
+  return (rows as { rating: number; destination: "google" | "private"; n: string }[]).map((r) => ({
+    rating: Number(r.rating),
+    destination: r.destination,
+    n: Number(r.n),
+  }));
 }
