@@ -68,7 +68,7 @@ const businessArb = fc.record({
   email: fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), minLength: 1,
       maxLength: 20, })
     .map((u) => `${u}@example.com`),
-  password: fc.string({ minLength: 12, maxLength: 128 }),
+  password: nonBlank(12, 128),
 });
 
 describe('fuzz: schemas de entrada', () => {

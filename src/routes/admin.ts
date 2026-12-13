@@ -218,7 +218,8 @@ export async function adminRoutes(app: FastifyInstance, deps: Deps): Promise<voi
       return { ok: false, status: 401, error: "Senha atual incorreta." };
     }
     let currentStep: number | null = null;
-    if (state.totpSecret) {
+    const totpState: "enabled" | "disabled" = state.totpSecret ? "enabled" : "disabled";
+    if (totpState === "enabled" && state.totpSecret) {
       currentStep = currentCode ? verifyTotpStep(state.totpSecret, currentCode) : null;
       if (currentStep === null || (state.lastStep !== null && currentStep <= state.lastStep)) {
         return { ok: false, status: 400, error: "Informe um código válido do autenticador atual para trocar o segundo fator." };
