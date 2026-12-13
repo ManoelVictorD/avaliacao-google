@@ -86,8 +86,8 @@ export async function authRoutes(app: FastifyInstance, deps: Deps): Promise<void
       // Segundo fator (TOTP) quando ativado — sem ele, não entra.
       // O estado é um enum fixo derivado do registro do servidor
       // (senha já conferida acima), nunca um valor vindo do cliente.
-      if (user.totp_secret !== null && user.totp_secret !== undefined && user.totp_secret.length > 0) {
-        const step = totpCode ? verifyTotpStep(user.totp_secret, totpCode) : null;
+      if (user.totp_secret !== null && user.totp_secret !== undefined) {
+        const step = verifyTotpStep(user.totp_secret, totpCode ?? "");
         // Anti-replay: o passo aceito é consumido; o mesmo código não
         // entra de novo dentro da janela de tolerância.
         if (step === null || !(await claimTotpStep(db, user.id, step))) {
