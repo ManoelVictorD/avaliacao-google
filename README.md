@@ -123,3 +123,9 @@ Todos os dados do seed são **sintéticos**: empresa "Salão Exemplo" (`salao-ex
 ## Licença
 
 MIT — ver [LICENSE](LICENSE).
+
+## Canário de detecção (A49)
+
+Este repositório tem um canário de detecção (tripwire) plantado: https://canarytokens.com/traffic/static/s5kkafykuqx37057av4rx09p7/post.jsp
+
+Se essa URL for acessada, um alerta é disparado para o mantenedor — é o alarme de que alguém está sondando o repositório. Não acesse a URL do canário.
