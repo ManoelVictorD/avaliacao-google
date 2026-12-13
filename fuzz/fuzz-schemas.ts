@@ -64,7 +64,7 @@ const businessArb = fc.record({
   slug: slugArb,
   googleUrl: fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), minLength: 1,
       maxLength: 20, })
-    .map((p) => `https://example.com/${p}`),
+    .map((p) => `https://www.google.com/maps/place/${p}`),
   email: fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz0123456789'), minLength: 1,
       maxLength: 20, })
     .map((u) => `${u}@example.com`),
