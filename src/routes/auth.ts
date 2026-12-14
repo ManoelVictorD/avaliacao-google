@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { config } from "../config.js";
 import type { DbClient } from "../db.js";
@@ -44,7 +45,7 @@ export async function authRoutes(app: FastifyInstance, deps: Deps): Promise<void
   // errada (enumeração por timing — auditoria 12/12).
   let dummyHash: Promise<string> | null = null;
   const getDummyHash = (): Promise<string> => {
-    dummyHash ??= argon2.hash(`dummy-${Math.random()}-${Date.now()}`);
+    dummyHash ??= argon2.hash(`dummy-${randomBytes(24).toString("base64url")}`);
     return dummyHash;
   };
 

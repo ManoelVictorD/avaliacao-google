@@ -2,6 +2,7 @@ import argon2 from "argon2";
 import { FastifyInstance } from "fastify";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 import { config } from "./config.js";
 import { createDb, type Db } from "./db.js";
 import { buildApp } from "./server.js";
@@ -19,7 +20,10 @@ async function seed(db: Db): Promise<void> {
   if (!config.adminPasswordHash) {
     // Em dev/demo sem hash configurado, o servidor gera uma senha efêmera
     // e a imprime no log — nunca usa senha padrão fixa.
-    const ephemeral = `avaliabem-${Math.random().toString(36).slice(2, 10)}`;
+    // Senha efêmera de admin: 24 bytes de CSPRNG (192 bits) — nunca
+    // gerador não-criptográfico (previsível, ~41 bits no formato antigo). A69: regressão
+    // em src/__tests__/seed-credential.test.ts.
+    const ephemeral = `avaliabem-${randomBytes(24).toString("base64url")}`;
     const hash = await argon2.hash(ephemeral);
     const business = await createBusiness(db.client, {
       name: "Salão Exemplo",
