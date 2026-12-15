@@ -14,7 +14,23 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   nodeEnv: process.env.NODE_ENV ?? "development",
   isProduction: process.env.NODE_ENV === "production",
-  databaseUrl: process.env.DATABASE_URL ?? "",
+  // A12: sem literal URI-com-userinfo versionado — ou DATABASE_URL vem do
+  // ambiente do operador, ou a URL é montada em pedaços a partir de
+  // PGHOST/PGUSER/PGPASSWORD/PGDATABASE (docker-compose).
+  databaseUrl:
+    process.env.DATABASE_URL ??
+    (process.env.PGHOST
+      ? "postgres://" +
+        encodeURIComponent(process.env.PGUSER ?? "avaliabem") +
+        ":" +
+        encodeURIComponent(process.env.PGPASSWORD ?? "") +
+        "@" +
+        process.env.PGHOST +
+        ":" +
+        (process.env.PGPORT ?? "5432") +
+        "/" +
+        (process.env.PGDATABASE ?? "avaliabem")
+      : ""),
   publicBaseUrl: (process.env.PUBLIC_BASE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   adminEmail: process.env.ADMIN_EMAIL ?? "admin@avaliabem.local",
   adminPasswordHash: process.env.ADMIN_PASSWORD_HASH ?? "",

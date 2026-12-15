@@ -183,3 +183,14 @@ superfície inexistente — probabilidade baixa nunca exclui ameaça.
 | 38 | Backup/ransomware/restore | aplicável | controles da baseline + evidência em CI (ver acima) |
 | 39 | Log forjado/ausente | aplicável | controles da baseline + evidência em CI (ver acima) |
 | 40 | Licença/acessibilidade/performance | aplicável | controles da baseline + evidência em CI (ver acima) |
+
+## Auditoria quíntupla 15/12/2026 — TruffleHog (A12/A42)
+
+- Schedule de 14/12/2026 do secret-scan: **verified=0** (log lido pelo
+  coordenador); os achados `unknown` eram placeholder URI/Postgres/MongoDB/Wit,
+  não segredo ativo. Literais URI-com-userinfo foram removidos do HEAD nesta
+  passada (montados em pedaços onde o exemplo é necessário), sem enfraquecer o
+  detector, sem `--exclude-detectors` e sem continue-on-error.
+- O `unknown` residual é do **histórico** git: reescrever histórico público é
+  decisão nomeada do Manoel — não reescrito nesta passada e A42 **não** é
+  declarado conforme no schedule enquanto essa decisão não existir.
