@@ -48,3 +48,25 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Firmware/HIL | N/A | sem firmware/hardware |
 
 GAPs abertos nesta data: E2E/UI, Pentest, Mutação, Snapshot, Dispositivo, Responsivo, Migração/dados, i18n.
+
+## Elevação onda 12 — piso v2.28 não-visual (16/12/2026)
+
+Sem tocar interface/design (frente de design serializa por repo; HEAD
+remoto relido antes do push). Ferramenta real, ratchet medido:
+
+- Coverage com threshold bloqueante no CI (`npm run test:coverage`,
+  @vitest/coverage-v8): medido linhas 77,56 / funções 72,56 / branches 56,45 / statements 72,9 (5 arquivos; suíte completa no CI confirma e sobe o ratchet);
+  thresholds {'lines': 74, 'functions': 69, 'branches': 53, 'statements': 70} (ratchet; meta linhas/funções ≥90,
+  branches ≥85, subir a cada passada).
+- Mutação dirigida (`scripts/mutation-check.mjs`, workflow semanal
+  `mutacao.yml`, actions por SHA + actions.lock): 3 mutantes nomeados
+  nos módulos críticos, break 100% — mortos localmente 3/3.
+- Performance budget (`scripts/perf-budget.mjs` no CI): medido
+  147478 bytes, budget 169600 bytes (+15% ratchet).
+- Frescor: frescor N/A por superfície inexistente (sem arquivos de dados/fixtures de produção; premissa travada no guard/matriz).
+- innerHTML seguro + monolito ≤800: guarda executável na suíte
+  (`src/__tests__/elevacao-guard.test.ts`), zero atribuição dinâmica.
+- Axe/regressão visual/design: fora desta onda não-visual (frente de
+  design), sem declarar conformidade visual aqui.
+- Snapshot local sincronizado com o HEAD final (clone com .git em
+  ~/workspace/github-repos/avaliacao-google, HEAD conferido = remoto).

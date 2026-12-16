@@ -30,8 +30,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
       - run: npm run build
+      - name: Performance budget + guarda innerHTML (onda 12)
+        run: npm run perf-budget
       # Front-end (React + Vite + Tailwind): instala, checa tipos e builda.
       - run: npm --prefix web ci
       - run: npm --prefix web run build
