@@ -1,0 +1,10 @@
+{
+  "dir": "web/dist",
+  "base": "/",
+  "toolsDir": ".",
+  "entry": "index.html",
+  "settleMs": 900,
+  "maxDiffRatio": 0.02,
+  "axeMaxGraves": 0,
+  "nota": "Gate visual integral 17/12/2026: baselines 1440/768/390 geradas e olhadas localmente; axe critical/serious=0, console zero, overflow zero. Atualizar baseline exige revisao visual registrada."
+}

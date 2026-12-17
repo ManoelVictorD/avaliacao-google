@@ -243,3 +243,30 @@ jobs:
           inputs: .github/workflows/
           advanced-security: false
           online-audits: false
+
+  visual-gate:
+    name: Gate visual integral (axe, console zero, regressão 3 viewports)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.24.0
+      - run: npm ci
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: npm --prefix web test
+      - name: Confirmar Chrome pré-instalado no runner
+        run: |
+          command -v google-chrome || command -v chromium || command -v chromium-browser || { echo "Chrome/Chromium não encontrado no runner"; exit 1; }
+      - name: Axe + console zero + overflow + regressão visual 1440/768/390
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/visual-check.mjs

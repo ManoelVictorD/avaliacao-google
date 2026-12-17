@@ -74,7 +74,22 @@ export function Dashboard() {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  if (!me) return null;
+  if (!me) {
+    return (
+      <main aria-busy="true" className="flex min-h-screen items-center justify-center bg-fundo px-4">
+        <div role="status" aria-live="polite" className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-indigo">AvaliaBem</p>
+          <p className="mt-3 font-display text-2xl font-bold text-indigo-deep">Carregando o painel…</p>
+          <p className="mt-1 text-sm text-ink-soft">Buscando suas avaliações, média e críticas privadas.</p>
+          <div aria-hidden="true" className="mt-6 space-y-3">
+            <div className="h-4 w-3/4 animate-pulse rounded-full bg-fundo-deep" />
+            <div className="h-4 w-1/2 animate-pulse rounded-full bg-fundo-deep" />
+            <div className="h-24 animate-pulse rounded-2xl bg-fundo-deep" />
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-fundo">
@@ -115,7 +130,17 @@ export function Dashboard() {
 
       <main className="mx-auto max-w-6xl px-4 py-8">
         {error && (
-          <p role="alert" className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            <span>{error}</span>
+            <button type="button" onClick={() => { setError(""); void load(); }} className="rounded-full bg-red-700 px-4 py-1.5 font-bold text-white hover:bg-red-800">
+              Tentar de novo
+            </button>
+          </div>
+        )}
+        {tab === "overview" && !stats && !error && (
+          <p role="status" aria-live="polite" className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm font-semibold text-ink-soft">
+            Carregando suas avaliações…
+          </p>
         )}
         {notice && (
           <p className="mb-4 rounded-2xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">{notice}</p>

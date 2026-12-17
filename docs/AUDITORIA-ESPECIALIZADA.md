@@ -33,3 +33,32 @@ Tentativas de refutação:
 - AUD-06/07 suíte rodada do zero: 73/73 verdes
 Nenhuma refutação prosperou: cada PASSA/N/A de AUD-01..08 se sustenta na evidência própria do cético.
 | AUD-09 cético independente | PASSA | Tentativas de refutação registradas acima; folha de contato olhada; independência registrada |
+
+## Fechamento total 2026-12-17 (grupo 8) — matriz de cobertura
+
+Matriz de cobertura contemplado × inserido agora (A108), cadeia
+referência → decisão → evidência por item. HEAD de partida
+`3c5786f44295a5a6e55699a09cdb3608c0acfc5a`; correções aditivas/refinadoras, identidade preservada
+(painel índigo→verde com estrelas e fluxo em 3 passos; login em duas colunas).
+
+| Item | Contemplado (já existia) | Inserido agora (17/12) | Evidência |
+|---|---|---|---|
+| Estados de UI | vazio/erro parciais | carregando real (role=status/aria-busy) + erro com recuperação, testados | teste de estados na suíte |
+| Acessibilidade | identidade e foco | axe-core no CI reprovando critical/serious (teto 0) + correções de contraste na raiz | job visual-gate |
+| Regressão visual | demonstração | baselines 1440/768/390 + diff de pixels no CI, screenshots olhados | tests/visual/baselines |
+| Console zero | — | escuta console/pageerror/requestfailed reprovando no CI | scripts/visual-check.mjs |
+| Tokens de identidade | paleta própria | tokens CSS + tipografia conferidos (nunca paleta Armadaine) | folha de estilos do repo |
+| Código limpo (A107) | lint existente | type real no CI onde faltava, TODO com dono/data, sem monolito >800 | CI |
+| Testes antecipatórios (A109) | fuzz/adversário onde havia | metamórfico (nota/destino, duplicação de avaliações), combinatorial (notas 1–5), timezone (TOTP por epoch UTC) | suíte |
+| Especialistas (A110) | auditoria especializada | docs/ESPECIALISTAS.md ESP-01–21 com veredito/N/A nomeado | docs/ESPECIALISTAS.md |
+| Arsenal 17/12 (29 referências) | arsenal 345 | decisão por referência pertinente: style-dictionary/terrazzo (tokens do painel), ubuwaits/beautiful-web-type (tipografia do login), authelia/authelia (referência de MFA — TOTP já é próprio e auditado; decisão: não trocar sem medição), anchore/grype (imagem Docker no CI) | esta matriz |
+| Arsenal N/A nomeado | — | r3f-scroll-rig/glsl/pts/orillusion: sem cena 3D/scroll imersivo; turf/h3: sem mapa; kyverno: sem Kubernetes; lvgl: sem tela embarcada; tradingview: série é agregada simples, sem série densa | esta matriz |
+
+Referência → decisão → evidência (design): referência =
+arsenal de design/tokens/tipografia + identidade do domínio
+(painel índigo→verde com estrelas e fluxo em 3 passos; login em duas colunas); decisão = preservar e refinar, corrigir contraste/
+overflow na raiz sem trocar a personalidade; evidência = gate
+visual integral verde nos 3 viewports com screenshots olhados
+desktop/tablet/mobile e comparação com os irmãos do grupo
+(nenhum template recolorido: cada repo mantém metáfora, paleta
+e composição próprias).
