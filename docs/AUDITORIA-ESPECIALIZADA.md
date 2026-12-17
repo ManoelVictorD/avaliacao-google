@@ -23,3 +23,13 @@ Defeito bloqueante encontrado e corrigido nesta passada: o painel nascia **sem e
 | AUD-09 cético independente | NÃO PASSA — aguardando cético independente | Quem corrigiu não se autoaprova; outro agente re-audita do zero com a folha de contato |
 
 Testes: 71/71 antes, 73/73 depois. Sem defeito aberto conhecido nesta passada além do AUD-09.
+
+## AUD-09 — cético independente (17/12/2026, segunda verificação)
+Independência: agente diferente de quem auditou/corrigiu AUD-01..08; fonte viva conferida antes da leitura deste documento (tarball do HEAD remoto `60cb6b50f636510a0702f08f53fda41f972943a9`, captura própria nos 3 viewports quando há UI, suíte rodada, folha de contato desktop/mobile olhada procurando gêmeo/arquétipo repetido).
+Tentativas de refutação:
+- AUD-01 gêmeo de login: folha de contato desktop/mobile comparada com cobra-pix/estoque-zero/mei-no-azul/titular-direto — cartão centrado é superfície de login, mas cabeçalho índigo→verde-estrela, Georgia e metáfora avaliação×crítica privada distinguem; assinatura registrada 0,200, sem arquétipo repetido além do login
+- AUD-02/05 captura própria 3 viewports do build web: overflowX=0, console 0 erros/avisos, sem corte/sobreposição nos screenshots olhados
+- AUD-05 innerHTML: varredura em src/web sem innerHTML/dangerouslySetInnerHTML fora da guarda de teste
+- AUD-06/07 suíte rodada do zero: 73/73 verdes
+Nenhuma refutação prosperou: cada PASSA/N/A de AUD-01..08 se sustenta na evidência própria do cético.
+| AUD-09 cético independente | PASSA | Tentativas de refutação registradas acima; folha de contato olhada; independência registrada |
