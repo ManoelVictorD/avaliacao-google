@@ -263,6 +263,8 @@ jobs:
       - run: npm --prefix web ci
       - run: npm --prefix web run build
       - run: npm --prefix web test
+      - name: Fonte determinística do screenshot (DejaVu, igual à baseline)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
       - name: Confirmar Chrome pré-instalado no runner
         run: |
           command -v google-chrome || command -v chromium || command -v chromium-browser || { echo "Chrome/Chromium não encontrado no runner"; exit 1; }
