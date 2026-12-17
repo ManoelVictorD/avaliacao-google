@@ -33,7 +33,7 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-fundo bg-[radial-gradient(ellipse_at_top,rgba(55,48,163,0.14),transparent_55%)] px-4">
+    <main className="flex min-h-screen items-center justify-center bg-fundo bg-[radial-gradient(ellipse_at_top,rgba(55,48,163,0.14),transparent_55%)] px-4">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="bg-gradient-to-r from-indigo to-verde-dark px-8 py-8 text-white">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-indigo-soft">AvaliaBem</p>
@@ -91,6 +91,6 @@ export function Login() {
           </p>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

@@ -55,3 +55,15 @@ describe("elevação onda 12 — mutante morto (expiração do desafio)", () => 
     }
   });
 });
+
+describe("auditoria especializada 17/12/2026 — regressões reais", () => {
+  it("vite.config registra o plugin do Tailwind v4 (painel nascia sem estilo)", () => {
+    const cfg = readFileSync(join(process.cwd(), "web/vite.config.ts"), "utf8");
+    expect(cfg).toContain("@tailwindcss/vite");
+    expect(cfg).toContain("tailwindcss()");
+  });
+  it("login tem landmark main (axe landmark-one-main)", () => {
+    const login = readFileSync(join(process.cwd(), "web/src/pages/Login.tsx"), "utf8");
+    expect(login).toContain("<main");
+  });
+});
