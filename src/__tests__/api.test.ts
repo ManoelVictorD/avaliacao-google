@@ -71,6 +71,15 @@ describe("página pública de avaliação", () => {
     expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
   });
 
+  it("CSP por header: script-src só 'self', sem unsafe-inline/eval (ESP-04 18/12)", async () => {
+    const res = await app.inject({ method: "GET", url: "/health" });
+    const csp = String(res.headers["content-security-policy"] ?? "");
+    const scriptSrc = csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("script-src")) ?? "";
+    expect(scriptSrc).toBe("script-src 'self'");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+  });
+
   it("empresa pública existe e empresa inexistente dá 404", async () => {
     const ok = await app.inject({ method: "GET", url: "/api/public/salao-exemplo" });
     expect(ok.statusCode).toBe(200);
