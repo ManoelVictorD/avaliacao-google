@@ -63,7 +63,7 @@ npm run dev            # API em http://localhost:3000 (banco em memória)
 npm --prefix web run dev  # front em http://localhost:5173 (proxy para a API)
 ```
 
-Sem `ADMIN_PASSWORD_HASH`, a primeira subida cria a conta demo e grava a senha temporária em `data/.avaliabem-temp-password` (modo 0600, só o operador lê) — ela **nunca** aparece no log; o log informa apenas o caminho do arquivo. Apague o arquivo após o primeiro acesso, troque a senha no painel e ative o TOTP. Em produção, `SERVER_SECRET` é obrigatório — sem ele o servidor não sobe.
+Sem `ADMIN_PASSWORD_HASH`, a primeira subida cria a conta demo e grava a senha temporária em `data/.avaliabem-temp-password` (modo 0600, só o operador lê) — ela **nunca** aparece no log; o log informa apenas o caminho do arquivo. Apague o arquivo após o primeiro acesso, troque a senha no painel e ative o TOTP. `NODE_ENV` é allowlist fail-closed (apelidos de produção como `prod`/`prd` contam como produção, valor desconhecido não sobe e sem `NODE_ENV` o padrão é produção; `npm run dev` fixa `development`). Fora de development explícito, `SERVER_SECRET` (>= 16 caracteres) é obrigatório — sem ele o servidor não sobe e o segredo público dev-only nunca é usado.
 
 ### Testes e build
 

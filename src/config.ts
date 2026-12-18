@@ -1,19 +1,61 @@
 import "dotenv/config";
-
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Variável de ambiente obrigatória ausente: ${name}`);
-  return value;
-}
+import { randomBytes } from "node:crypto";
 
 /**
- * Configuração central. Regra fail-closed (baseline A30/A10): sem
- * SERVER_SECRET em produção o servidor não sobe — nunca usa padrão inseguro.
+ * Configuração central. Regra fail-closed (baseline A30/A10 + ESP-11
+ * 18/12/2026): NODE_ENV é allowlist com apelidos canonizados — antes,
+ * produção era só o literal "production" e NODE_ENV=prod caía no
+ * SERVER_SECRET público dev-only do repositório. Valor desconhecido
+ * não sobe; sem NODE_ENV o padrão é production; o segredo público só
+ * existe em development explícito (em test, segredo efêmero gerado
+ * por processo; em homologação/produção, SERVER_SECRET >= 16 é
+ * obrigatório e o servidor não sobe sem ele).
  */
+export type NodeEnv = "production" | "development" | "test" | "staging";
+
+const APELIDOS: Record<NodeEnv, ReadonlySet<string>> = {
+  production: new Set(["production", "prod", "producao", "produção", "prd", "live"]),
+  development: new Set(["development", "dev", "desenvolvimento", "local"]),
+  test: new Set(["test", "testing", "teste"]),
+  staging: new Set(["staging", "stage", "homolog", "homologacao", "homologação", "hml", "qa"]),
+};
+
+export function parseNodeEnv(bruto: string | undefined = process.env.NODE_ENV): NodeEnv {
+  const normalizado = (bruto ?? "").trim().toLowerCase();
+  if (!normalizado) return "production"; // padrão fail-closed
+  for (const [canonico, apelidos] of Object.entries(APELIDOS) as [NodeEnv, ReadonlySet<string>][]) {
+    if (apelidos.has(normalizado)) return canonico;
+  }
+  throw new Error(
+    `NODE_ENV desconhecido: "${normalizado}" (use production/prod, development/dev, ` +
+      "test ou staging/homologacao). Valor não reconhecido aborta a subida — " +
+      "nunca vira development.",
+  );
+}
+
+/** True para qualquer apelido de produção (cookie Secure etc.). */
+export function isProductionEnv(bruto: string | undefined = process.env.NODE_ENV): boolean {
+  return parseNodeEnv(bruto) === "production";
+}
+
+const nodeEnv = parseNodeEnv();
+
+function serverSecret(): string {
+  const raw = process.env.SERVER_SECRET?.trim() ?? "";
+  if (raw.length >= 16) return raw;
+  if (nodeEnv === "development") return raw || "dev-only-secret-troque-em-producao";
+  if (nodeEnv === "test" && !raw) return randomBytes(32).toString("hex");
+  // Vazio/curto fora de dev NÃO passa (o `??` antigo aceitava "").
+  throw new Error(
+    `SERVER_SECRET obrigatório com ao menos 16 caracteres em ${nodeEnv} ` +
+      "(fail-closed: nunca usa o segredo público dev-only fora de development explícito).",
+  );
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
-  nodeEnv: process.env.NODE_ENV ?? "development",
-  isProduction: process.env.NODE_ENV === "production",
+  nodeEnv,
+  isProduction: nodeEnv === "production",
   // A12: sem literal URI-com-userinfo versionado — ou DATABASE_URL vem do
   // ambiente do operador, ou a URL é montada em pedaços a partir de
   // PGHOST/PGUSER/PGPASSWORD/PGDATABASE (docker-compose).
@@ -36,16 +78,7 @@ export const config = {
   adminPasswordHash: process.env.ADMIN_PASSWORD_HASH ?? "",
   alertWebhookUrl: process.env.ALERT_WEBHOOK_URL ?? "",
   corsOrigin: process.env.CORS_ORIGIN ?? "",
-  serverSecret: (() => {
-    const raw = process.env.SERVER_SECRET?.trim() ?? "";
-    if (raw.length >= 16) return raw;
-    // Vazio/curto em produção NÃO passa (o `??` antigo aceitava "").
-    if (process.env.NODE_ENV === "production") {
-      if (!raw) return required("SERVER_SECRET");
-      throw new Error("SERVER_SECRET precisa ter ao menos 16 caracteres em produção");
-    }
-    return raw || "dev-only-secret-troque-em-producao";
-  })(),
+  serverSecret: serverSecret(),
   // Limites anti-abuso (baseline B8)
   loginMaxAttempts: 5,
   loginWindowMs: 15 * 60 * 1000,
