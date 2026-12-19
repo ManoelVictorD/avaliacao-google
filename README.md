@@ -4,6 +4,10 @@
 
 O negócio local implora por avaliação e, sem filtro, leva a avaliação ruim direto para o público — sem chance de recuperar o cliente. O **AvaliaBem** resolve isso: depois do atendimento, o cliente abre o link (ou o QR do balcão), dá de 1 a 5 estrelas e escreve como foi. Nota **4–5**: ele é direcionado ao perfil da empresa no Google, onde a avaliação pública ajuda a reputação. Nota **1–3**: a mensagem vai para o **canal privado** — a empresa recebe um alerta no painel, responde ao cliente e resolve antes que vire avaliação pública. Nada é escondido: a crítica privada fica registrada no painel, com alerta e confirmação de resposta.
 
+## Captura de tela
+
+![Captura de tela da interface do projeto](tests/visual/baselines/desktop-1440.png)
+
 ## Validação da dor (antes de codar)
 
 1. **Quem paga:** o dono de negócio local (salão, oficina, restaurante, clínica, loja) que vive de avaliação no Google.
