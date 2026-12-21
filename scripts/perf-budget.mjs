@@ -1,6 +1,10 @@
 // perf-budget.mjs — onda 12 (16/12/2026, piso A86): orçamento de bytes
 // (scripts/perf-budget.json). Budget = medido na elevação +15% (ratchet);
 // estouro = exit 1. Performance budget real no CI, não menção.
+// Correção ESP-14 (21/12/2026): a medição conta o código de produto
+// entregue; __tests__ não embarca e contá-lo punia adicionar teste
+// (o teste ESP-14 estourou o teto sem o produto crescer). O teto foi
+// re-medido só sobre o produto e BAIXOU (172345 -> 136686 bytes).
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +13,7 @@ const cfg = JSON.parse(readFileSync(join(raiz, "scripts", "perf-budget.json"), "
 function bytes(p) {
   const st = statSync(p);
   if (st.isFile()) return st.size;
-  return readdirSync(p).filter((n) => !["node_modules", "coverage", "dist", "__pycache__"].includes(n)).reduce((s, n) => s + bytes(join(p, n)), 0);
+  return readdirSync(p).filter((n) => !["node_modules", "coverage", "dist", "__pycache__", "__tests__"].includes(n)).reduce((s, n) => s + bytes(join(p, n)), 0);
 }
 let total = 0;
 for (const rel of cfg.paths) { const b = bytes(join(raiz, rel)); console.log(`${rel}: ${b} bytes`); total += b; }

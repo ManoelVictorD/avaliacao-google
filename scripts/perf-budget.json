@@ -3,6 +3,6 @@
     "src",
     "web/src"
   ],
-  "maxBytes": 172345,
-  "nota": "medido 149865 bytes em 16/12/2026 +15% ratchet; meta: reduzir"
+  "maxBytes": 136686,
+  "nota": "produto (src sem __tests__ + web/src) medido 118857 bytes em 21/12/2026 +15% ratchet; teto anterior 172345 contava testes; meta: reduzir"
 }
