@@ -194,3 +194,17 @@ superfície inexistente — probabilidade baixa nunca exclui ameaça.
 - O `unknown` residual é do **histórico** git: reescrever histórico público é
   decisão nomeada do Manoel — não reescrito nesta passada e A42 **não** é
   declarado conforme no schedule enquanto essa decisão não existir.
+
+Atualização 21/12/2026 (auditoria quíntupla, frente E1): o schedule de
+segunda (run `50791217624`) reprovou com **verified=0, unverified=1** —
+placeholder com userinfo (detector Postgres) em
+`docker-compose.yml`. Placeholder de desenvolvimento na linha 8 das versões históricas (host interno do compose db); no HEAD só partes via ambiente (PGHOST/PGUSER/PGPASSWORD), sem URI literal. Nenhum segredo
+ativo. Correção no padrão da frota (docs-responde, 20/12): exclusão
+cirúrgica só desse(s) arquivo(s) em `.trufflehog-exclude.txt`
+(`--exclude-paths`, `verified,unknown` segue bloqueante no restante,
+sem `--exclude-detectors`, sem `continue-on-error`), regressão nomeada
+`src/__tests__/sem-uri-userinfo-literal.test.ts` barrando o literal em todo o HEAD e Gitleaks seguindo
+cobrindo o repositório inteiro sem allowlist. O residual continua
+sendo o histórico: apagá-lo exige reescrita de histórico público,
+decisão nomeada do Manoel; até lá o estado é a exclusão cirúrgica
+registrada, não conformidade por ressalva.

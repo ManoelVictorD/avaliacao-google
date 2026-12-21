@@ -1,0 +1,12 @@
+# Exclusão cirúrgica do TruffleHog (baseline A42) — 21/12/2026.
+# O scan agendado de histórico completo (run 50791217624, schedule)
+# achou 1 placeholder(s) com userinfo (detector Postgres,
+# verified=0) em docker-compose.yml.
+# Placeholder de desenvolvimento na linha 8 das versões históricas (host interno do compose db); no HEAD só partes via ambiente (PGHOST/PGUSER/PGPASSWORD), sem URI literal.
+# Nenhum segredo real/ativo; o residual é só o histórico público,
+# cuja reescrita é decisão nomeada do Manoel, nunca enfraquecer o
+# detector. Só o(s) arquivo(s) abaixo sai(em) do TruffleHog; o
+# Gitleaks segue cobrindo o repositório inteiro (histórico
+# completo, sem allowlist) e o HEAD não tem o literal (regressão
+# src/__tests__/sem-uri-userinfo-literal.test.ts).
+docker\-compose\.yml
