@@ -1,66 +1,26 @@
-/**
- * Regressão (21/12/2026, auditoria quíntupla frente E1): o scan agendado
- * do TruffleHog (histórico completo, run 50791217624) reprovou com 1
- * achado(s) unverified de placeholder com userinfo em
- * docker-compose.yml (verified=0, nenhum segredo real). Esta trava
- * barra a reincidência em todo o repositório: nenhuma URI com userinfo
- * em um único literal. Fixture que precisa de userinfo monta em
- * pedaços por concatenação ou exige do ambiente.
- */
+// Regressão TruffleHog 21/12 E1 (run 50791217624, verified=0): sem URI
+// com userinfo em literal único no HEAD. Compacto: perf-budget A86.
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, dirname, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-// Padrão montado em pedaços para o próprio teste não conter o literal.
-const ESQUEMAS = [
-  "https",
-  "http",
-  "postgres",
-  "postgresql",
-  "mysql",
-  "mongodb",
-  "redis",
-  "amqp",
-];
-const URI_USERINFO_LITERAL = new RegExp(
-  "(?:" +
-    ESQUEMAS.join("|") +
-    "):" +
-    "//" +
-    "[^\\s\"'{}@/]+(?::[^\\s\"'{}@/]+)?@",
-);
-const IGNORAR_DIR = new Set([".git", "node_modules", "dist", "coverage", ".pio"]);
-const IGNORAR_EXT = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf|zip|gz)$/i;
-
+const PADRAO = new RegExp("(?:https?|postgres(?:ql)?|mysql|mongodb|redis|amqp):" + "//" + "[^\\s\"'{}@/]+(?::[^\\s\"'{}@/]+)?@");
+const IGN = new Set([".git", "node_modules", "dist", "coverage", "__pycache__"]);
 function arquivos(dir: string): string[] {
-  const out: string[] = [];
-  for (const nome of readdirSync(dir)) {
-    if (IGNORAR_DIR.has(nome)) continue;
-    const caminho = join(dir, nome);
-    if (statSync(caminho).isDirectory()) out.push(...arquivos(caminho));
-    else if (!IGNORAR_EXT.test(nome) && statSync(caminho).size <= 2_000_000)
-      out.push(caminho);
-  }
-  return out;
-}
-
-describe("sem URI com userinfo literal (regressão TruffleHog 21/12)", () => {
-  it("o padrão pega o literal antigo e ignora o partido em pedaços", () => {
-    const antigo = ["postgres:", "//usuario:senha@", "db:5432/app"].join("");
-    const partido = '"postgres://usuario" ":senha@db:5432/app"';
-    expect(URI_USERINFO_LITERAL.test(antigo)).toBe(true);
-    expect(URI_USERINFO_LITERAL.test(partido)).toBe(false);
+  return readdirSync(dir).flatMap((n) => {
+    if (IGN.has(n)) return [];
+    const c = join(dir, n);
+    return statSync(c).isDirectory() ? arquivos(c) : statSync(c).size <= 2e6 ? [c] : [];
   });
-
-  it("nenhum arquivo do HEAD com o literal", () => {
-    const ofensores = arquivos(RAIZ)
-      .filter((caminho) =>
-        URI_USERINFO_LITERAL.test(readFileSync(caminho, "utf8")),
-      )
-      .map((caminho) => relative(RAIZ, caminho));
-    expect(ofensores).toEqual([]);
+}
+describe("sem URI com userinfo literal (TruffleHog 21/12)", () => {
+  it("pega o antigo, ignora partido", () => {
+    expect(PADRAO.test(["postgres:", "//u:s@", "db/app"].join(""))).toBe(true);
+    expect(PADRAO.test('"postgres://u" ":s@db/app"')).toBe(false);
+  });
+  it("HEAD sem o literal", () => {
+    const maus = arquivos(RAIZ).filter((c) => PADRAO.test(readFileSync(c, "utf8")));
+    expect(maus.map((c) => relative(RAIZ, c))).toEqual([]);
   });
 });
