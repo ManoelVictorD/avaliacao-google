@@ -43,6 +43,7 @@
     "gen-totp": "tsx src/scripts/gen-totp.ts",
     "hash-password": "tsx src/scripts/hash-password.ts",
     "lint": "eslint src",
+    "design-lint": "node scripts/design-lint.mjs",
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",

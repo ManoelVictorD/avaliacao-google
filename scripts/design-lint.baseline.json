@@ -1,0 +1,27 @@
+{
+  "criterio": "A160 design-lint ratchet",
+  "nota": "Valores crus existentes na adocao. Falha se aumentar ou surgir valor novo fora desta baseline. Baixar a baseline ao migrar para token: node scripts/design-lint.mjs --update-baseline",
+  "total": 23,
+  "entradas": {
+    "src/routes/admin.ts|cor|#3730a3": 1,
+    "src/routes/admin.ts|cor|#f8fafc": 1,
+    "web/elevacao-a11y.css|cor|#111827": 1,
+    "web/elevacao-a11y.css|cor|#fff": 1,
+    "web/elevacao-a11y.css|espaco|-9999px": 1,
+    "web/elevacao-a11y.css|espaco|1rem": 1,
+    "web/elevacao-a11y.css|espaco|6rem": 1,
+    "web/src/components/EvolutionChart.tsx|cor|#16a34a": 1,
+    "web/src/components/EvolutionChart.tsx|cor|#1e1b4b": 1,
+    "web/src/components/EvolutionChart.tsx|cor|#3730a3": 1,
+    "web/src/components/EvolutionChart.tsx|cor|#475569": 1,
+    "web/src/components/Stars.tsx|cor|rgba(": 1,
+    "web/src/index.css|cor|#16a34a": 1,
+    "web/src/index.css|cor|#1e1b4b": 1,
+    "web/src/index.css|cor|#3730a3": 1,
+    "web/src/index.css|cor|#eab308": 1,
+    "web/src/index.css|cor|#f8fafc": 2,
+    "web/src/index.css|tipografia|font-family:\"inter\", system-ui, -apple-system, \"segoe ui\", sans-serif": 1,
+    "web/src/pages/Login.tsx|cor|rgba(": 2,
+    "web/src/pages/PublicReview.tsx|cor|rgba(": 2
+  }
+}
