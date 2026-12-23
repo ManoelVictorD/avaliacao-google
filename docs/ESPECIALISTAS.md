@@ -44,3 +44,7 @@ seria NÃO PASSA do próprio especialista.
 - N/A por superfície inexistente nomeada: r3f-scroll-rig/glsl/pts/orillusion: sem cena 3D/scroll imersivo; turf/h3: sem mapa; kyverno: sem Kubernetes; lvgl: sem tela embarcada; tradingview: série é agregada simples, sem série densa.
 - Watchlist sem licença (edge-ai-for-beginners, Qwen-SVG) NÃO é referência aprovada e não foi usada.
 - Testes antecipatórios inseridos: metamórfico (nota/destino, duplicação de avaliações), combinatorial (notas 1–5), timezone (TOTP por epoch UTC) (suíte do repo).
+
+## Veredito ESP-20 em 2026-12-23 (frente RUNBOOK-B)
+
+ESP-20 PASSA em 2026-12-23: runbook generico substituido por roteiro especifico do avaliacao-google, com sintomas de /health, roteamento Google e privado, TOTP e webhook, comandos reais de docker compose, pg_isready, hash-password e gen-totp, rollback com backup pg_dump e limiar de 1% do docs/SLO.md aplicado ao /health. Evidencia: docs/RUNBOOK.md neste commit e CI do HEAD.
