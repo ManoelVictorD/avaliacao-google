@@ -208,7 +208,7 @@ export function Dashboard() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Stars value={r.rating} readonly size="md" />
                     <span className={`rounded-full px-3 py-1 text-xs font-bold ${r.destination === "google" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
-                      {r.destination === "google" ? "→ Google (pública)" : "Privada — só a empresa vê"}
+                      {r.destination === "google" ? "→ Google (pública)" : "Privada, só a empresa vê"}
                     </span>
                   </div>
                   <p className="mt-3 whitespace-pre-wrap text-ink">{r.comment}</p>
@@ -233,7 +233,7 @@ export function Dashboard() {
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h3 className="font-display text-lg font-bold text-indigo-deep">Críticas privadas aguardando resposta</h3>
               <p className="mt-1 text-sm text-ink-soft">
-                Notas 1 a 3 chegam aqui, não no Google. Responda ao cliente, resolva — e transforme a crítica em uma próxima avaliação 5 estrelas.
+                Notas 1 a 3 chegam aqui, não no Google. Responda ao cliente, resolva e transforme a crítica em uma próxima avaliação 5 estrelas.
               </p>
             </div>
             {alerts.length === 0 ? (
@@ -271,7 +271,7 @@ function InviteCard({ info, copied, onCopy }: { info: BusinessInfo; copied: bool
       <div className="flex-1">
         <h3 className="font-display text-lg font-bold text-indigo-deep">Convide seus clientes a avaliar</h3>
         <p className="mt-1 text-sm text-ink-soft">
-          Imprima o QR no balcão, no cardápio ou na comanda — ou envie o link por WhatsApp depois do atendimento.
+          Imprima o QR no balcão, no cardápio ou na comanda, ou envie o link por WhatsApp depois do atendimento.
         </p>
         <p className="mt-3 break-all rounded-xl bg-fundo px-3 py-2 font-mono text-sm text-indigo-deep">{info.inviteUrl}</p>
         <button onClick={onCopy} className="mt-3 rounded-full bg-indigo px-4 py-2 text-sm font-bold text-white hover:bg-indigo-deep">
@@ -331,7 +331,7 @@ function SettingsTab({ info, onSaved }: { info: BusinessInfo; onSaved: () => voi
     e.preventDefault();
     try {
       await client.changePassword(currentPassword, newPassword);
-      setTotpMsg("Senha trocada. Você foi desconectado das outras sessões — entre de novo.");
+      setTotpMsg("Senha trocada. Você foi desconectado das outras sessões, entre de novo.");
     } catch (err) {
       setTotpMsg(err instanceof Error ? err.message : "Não foi possível trocar a senha.");
     }
@@ -348,7 +348,7 @@ function SettingsTab({ info, onSaved }: { info: BusinessInfo; onSaved: () => voi
         <label className="mt-4 block">
           <span className="text-sm font-bold text-ink">Link do perfil no Google</span>
           <input value={googleUrl} onChange={(e) => setGoogleUrl(e.target.value)} required type="url" className="mt-2 w-full rounded-2xl border border-slate-200 bg-fundo px-4 py-3 outline-none focus:border-indigo focus:ring-2 focus:ring-indigo/30" />
-          <span className="text-xs text-ink-soft">É para onde o cliente feliz é direcionado (nota 4–5). Pegue o link em Google Maps → Compartilhar.</span>
+          <span className="text-xs text-ink-soft">É para onde o cliente feliz é direcionado (nota 4 a 5). Pegue o link em Google Maps → Compartilhar.</span>
         </label>
         <label className="mt-4 block">
           <span className="text-sm font-bold text-ink">Mensagem de agradecimento</span>
@@ -391,7 +391,7 @@ function SettingsTab({ info, onSaved }: { info: BusinessInfo; onSaved: () => voi
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-display text-lg font-bold text-indigo-deep">Seus dados (LGPD)</h3>
-        <p className="mt-1 text-sm text-ink-soft">Baixe todas as avaliações recebidas em CSV — é o seu direito de acesso e portabilidade (art. 18 da LGPD).</p>
+        <p className="mt-1 text-sm text-ink-soft">Baixe todas as avaliações recebidas em CSV, é o seu direito de acesso e portabilidade (art. 18 da LGPD).</p>
         <a href="/api/admin/export" className="mt-4 inline-block rounded-full bg-indigo px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-deep">
           Baixar avaliações (CSV)
         </a>

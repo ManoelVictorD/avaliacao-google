@@ -19,7 +19,7 @@ export function EvolutionChart({ evolution }: Props) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6">
       <div className="mb-4 flex items-baseline justify-between">
-        <h3 className="font-display text-lg font-bold text-indigo-deep">Evolução — últimos 14 dias com avaliações</h3>
+        <h3 className="font-display text-lg font-bold text-indigo-deep">Evolução: últimos 14 dias com avaliações</h3>
         <span className="text-xs text-ink-soft">
           <span className="mr-3"><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-indigo" /> Google</span>
           <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-verde" /> Privadas</span>

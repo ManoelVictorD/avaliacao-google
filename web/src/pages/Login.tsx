@@ -39,7 +39,7 @@ export function Login() {
           <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 text-[11rem] leading-none text-star/15">★</div>
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-indigo-soft">AvaliaBem</p>
           <h1 className="mt-2 font-display text-4xl font-bold leading-tight">Painel da empresa</h1>
-          <p className="mt-2 max-w-sm text-indigo-50">Veja suas avaliações, sua média e as críticas privadas — antes que virem problema público.</p>
+          <p className="mt-2 max-w-sm text-indigo-50">Veja suas avaliações, sua média e as críticas privadas, antes que virem problema público.</p>
           <div className="mt-8 rounded-2xl bg-white/10 p-5 backdrop-blur">
             <p aria-hidden="true" className="text-2xl tracking-[0.2em] text-star">★★★★★</p>
             <p className="mt-1 text-sm text-indigo-50"><strong className="text-white">4 ou 5 estrelas</strong> seguem para a página da empresa no Google.</p>
@@ -97,10 +97,10 @@ export function Login() {
             disabled={loading}
             className="mt-6 w-full rounded-full bg-indigo py-3.5 font-bold text-white shadow-lg shadow-indigo/30 transition hover:bg-indigo-deep disabled:opacity-50"
           >
-            {loading ? "Carregando — entrando no painel…" : "Entrar no painel"}
+            {loading ? "Carregando, entrando no painel…" : "Entrar no painel"}
           </button>
           <p className="mt-4 text-center text-xs text-ink-soft">
-            Conta demo: crie com <code>ADMIN_EMAIL</code> e <code>ADMIN_PASSWORD_HASH</code> no <code>.env</code> — veja o README.
+            Conta demo: crie com <code>ADMIN_EMAIL</code> e <code>ADMIN_PASSWORD_HASH</code> no <code>.env</code>, veja o README.
           </p>
         </form>
         </div>

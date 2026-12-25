@@ -20,7 +20,7 @@ export function Stars({ value, onChange, size = "lg", readonly = false }: StarsP
             type="button"
             role="radio"
             aria-checked={value === n}
-            aria-label={`${n} estrela${n > 1 ? "s" : ""} — ${LABELS[n]}`}
+            aria-label={`${n} estrela${n > 1 ? "s" : ""}, ${LABELS[n]}`}
             disabled={readonly}
             onClick={() => onChange?.(n)}
             className={`${cls} leading-none transition-transform duration-150 ${

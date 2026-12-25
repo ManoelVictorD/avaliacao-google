@@ -86,7 +86,7 @@ export function PublicReview() {
             {happy ? (
               <>
                 <p className="text-lg text-ink">
-                  Você avaliou com <strong className="text-indigo-deep">{rating} estrela{rating > 1 ? "s" : ""}</strong> — que bom!
+                  Você avaliou com <strong className="text-indigo-deep">{rating} estrela{rating > 1 ? "s" : ""}</strong>, que bom!
                   Sua avaliação pública no Google ajuda muito {business?.name ?? "a gente"} a receber novos clientes.
                 </p>
                 <a
@@ -105,7 +105,7 @@ export function PublicReview() {
               <>
                 <p className="text-lg text-ink">
                   Sua mensagem foi enviada <strong className="text-indigo-deep">em privado</strong> para a equipe
-                  {business ? ` de ${business.name}` : ""}. Ninguém mais vai ver — e a empresa vai poder responder e melhorar.
+                  {business ? ` de ${business.name}` : ""}. Ninguém mais vai ver, e a empresa vai poder responder e melhorar.
                 </p>
                 <p className="mt-4 text-sm text-ink-soft">
                   Obrigado pela sinceridade: é ela que faz um negócio local ficar melhor.
@@ -126,7 +126,7 @@ export function PublicReview() {
           <h1 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">
             {business ? `Como foi sua experiência em ${business.name}?` : "Carregando…"}
           </h1>
-          <p className="mt-2 text-indigo-50">Sua opinião leva menos de 1 minuto — e faz diferença de verdade.</p>
+          <p className="mt-2 text-indigo-50">Sua opinião leva menos de 1 minuto e faz diferença de verdade.</p>
         </div>
 
         <form onSubmit={submit} className="px-6 py-8">
@@ -136,7 +136,7 @@ export function PublicReview() {
           </div>
 
           <label className="mt-6 block">
-            <span className="text-sm font-bold text-ink">Conte como foi <span className="font-normal text-ink-soft">(o que você gostou — ou o que pode melhorar)</span></span>
+            <span className="text-sm font-bold text-ink">Conte como foi <span className="font-normal text-ink-soft">(o que você gostou, ou o que pode melhorar)</span></span>
             <textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
@@ -212,7 +212,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-fundo bg-[radial-gradient(ellipse_at_top,rgba(55,48,163,0.14),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(22,163,74,0.10),transparent_55%)]">
       <main className="mx-auto w-full max-w-xl px-4 py-10 sm:py-14">{children}</main>
       <footer className="pb-8 text-center text-xs text-ink-soft">
-        Feito com AvaliaBem — reputação de negócio local
+        Feito com AvaliaBem, reputação de negócio local
       </footer>
     </div>
   );
