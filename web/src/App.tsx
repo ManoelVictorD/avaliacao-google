@@ -11,7 +11,7 @@ function TituloPorRota() {
   useEffect(() => {
     document.title = pathname.startsWith("/a/")
       ? "Avalie o atendimento: AvaliaBem"
-      : pathname === "/painel"
+      : pathname.startsWith("/painel")
         ? "Painel da empresa: AvaliaBem"
         : "Entrar: AvaliaBem";
   }, [pathname]);
