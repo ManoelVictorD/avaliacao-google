@@ -1,7 +1,7 @@
 // Teclado em uso (ESP-16): ordem de tabulacao e foco visivel no HTML
 // servido, sem dependencia nova. Falha (exit 1) se regredir.
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
-function buscarIndex(d, prof=0) { if (prof>3) return null; for (const n of readdirSync(d)) { if (['node_modules','.git','dist','coverage'].includes(n)) continue; const p=d+'/'+n; try { if (statSync(p).isDirectory()) { const r=buscarIndex(p,prof+1); if (r) return r; } else if (n==='index.html') return p; } catch {} } return null; }
+function buscarIndex(d, prof=0) { if (prof>3) return null; for (const n of readdirSync(d)) { if (['node_modules','.git','dist','coverage'].includes(n)) continue; const p=d+'/'+n; try { if (statSync(p).isDirectory()) { const r=buscarIndex(p,prof+1); if (r) return r; } else if (n==='index.html') return p; } catch { /* entrada ilegível na varredura: segue para a próxima */ } } return null; }
 const alvo = ['index.html','public/index.html','web/index.html','demo/index.html'].find(existsSync) || buscarIndex('.');
 if (!alvo) { console.error('sem index.html'); process.exit(1); }
 let html = (readFileSync(alvo, 'utf8') + (existsSync(alvo.replace(/index\.html$/, 'elevacao-a11y.css')) ? readFileSync(alvo.replace(/index\.html$/, 'elevacao-a11y.css'), 'utf8') : ''));

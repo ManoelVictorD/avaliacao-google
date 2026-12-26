@@ -48,3 +48,35 @@ seria NÃO PASSA do próprio especialista.
 ## Veredito ESP-20 em 2026-12-23 (frente RUNBOOK-B)
 
 ESP-20 PASSA em 2026-12-23: runbook generico substituido por roteiro especifico do avaliacao-google, com sintomas de /health, roteamento Google e privado, TOTP e webhook, comandos reais de docker compose, pg_isready, hash-password e gen-totp, rollback com backup pg_dump e limiar de 1% do docs/SLO.md aplicado ao /health. Evidencia: docs/RUNBOOK.md neste commit e CI do HEAD.
+
+## ESP-15 a ESP-21 (2026-12-26)
+
+- ESP-15 N/A: a única imagem do AvaliaBem é o QR Code do convite no
+  painel, gerado como SVG vetorial pelo endpoint `/api/admin/invite-qr`.
+  Vetor escala sem perda em qualquer largura; declarar candidatos raster
+  em `srcset` para ele seria descritor mentiroso. Foto de conteúdo não
+  existe nas telas.
+- ESP-16 PASSA, corrigido nesta passada: login, painel da empresa e
+  página pública de avaliação dividiam o título genérico do
+  `web/index.html`. O `web/src/App.tsx` agora atualiza `document.title`
+  por rota, com título próprio para entrar, para o painel e para avaliar
+  o atendimento, atendendo à WCAG 2.4.2 na troca de vista.
+- ESP-17 PASSA, corrigido nesta passada: o job de alertas engolia a
+  falha de rede do webhook só com comentário, embora o próprio cabeçalho
+  prometesse registro. Agora a falha vai para o log do servidor, sem dado
+  pessoal, e o alerta continua no painel. A captura vazia do script de
+  teclado ganhou justificativa escrita; o restante da varredura não achou
+  bloco silencioso sem explicação.
+- ESP-18 PASSA, completado nesta passada: o `.env.example` já cobria
+  porta, banco, segredo, webhook e origem; entraram os componentes
+  separados do Postgres (`PGHOST` e companhia) e as variáveis de
+  ferramenta e teste, sem valor real.
+- ESP-19 PASSA, verificado: `dependency-review` no `ci.yml` em pull
+  request, SHA completo no padrão do `actions.lock` e
+  `fail-on-severity: high` para dependência nova ou atualizada.
+- ESP-20 PASSA: `docs/SLO.md` define o chamado de pessoa pelo acúmulo de
+  avaliação privada crítica com webhook falhando e pela queda da página
+  pública de avaliação, separando o que o selo no painel resolve sozinho.
+- ESP-21 N/A: rotear cliente feliz para o Google e insatisfeito para o
+  canal privado é regra por nota, sem modelo treinado e sem serviço de
+  modelo. Não há dado de treino para validar esquema.

@@ -36,8 +36,12 @@ export async function runAlertJob(db: DbClient, webhookUrl: string): Promise<{ b
             signal: AbortSignal.timeout(5_000),
           });
           if (res.ok) alertsSent += 1;
-        } catch {
-          // Rede do webhook fora do ar: o alerta continua no painel.
+        } catch (erro) {
+          // Rede do webhook fora do ar: o alerta continua no painel e a
+          // falha fica registrada para o operador, sem dado pessoal.
+          console.error(
+            `alertJob: webhook falhou para a empresa ${row.id}: ${erro instanceof Error ? erro.message : "erro desconhecido"}`,
+          );
         }
       }
     };
