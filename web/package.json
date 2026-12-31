@@ -28,5 +28,8 @@
   "version": "1.0.0",
   "engines": {
     "node": ">=24.24.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }
